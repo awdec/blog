@@ -200,6 +200,23 @@ if (warnings.length > 0) {
   for (const warning of warnings) console.warn(`- ${warning}`);
 }
 
+for (const file of ['search/index.html', 'rss.xml', 'sitemap.xml']) {
+  if (!existsSync(join(distDir, file))) fail(`缺少产物 ${file}`);
+}
+const indexDir = join(distDir, 'pagefind');
+if (!visible.length) {
+  if (existsSync(indexDir)) fail('空站点残留搜索索引');
+} else {
+  try {
+    const manifest = JSON.parse(readFileSync(join(indexDir, 'pagefind-entry.json'), 'utf8'));
+    const count = Object.values(manifest.languages).reduce((sum, lang) => sum + lang.page_count, 0);
+    if (count !== visible.length) fail(`索引文章数 ${count}，预期 ${visible.length}`);
+    if (!existsSync(join(indexDir, 'pagefind.js'))) fail('缺少 Pagefind 浏览器模块');
+  } catch (error) {
+    fail(`无法读取搜索索引清单 ${error.message}`);
+  }
+}
+
 if (errors.length > 0) {
   console.error(`check-dist: 发现 ${errors.length} 个问题`);
   for (const error of errors) console.error(`- ${error}`);

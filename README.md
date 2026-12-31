@@ -2,7 +2,7 @@
 
 面向算法竞赛选手与机器学习学习者的中文技术博客：Astro 静态站点 + React Islands + Motion，包含「算法竞赛 · 数字终端」与「机器学习 · 未来实验室」两个独立频道。
 
-项目计划与验收记录见 [BLOG_DEVELOPMENT_PLAN.md](./BLOG_DEVELOPMENT_PLAN.md)。当前进度：M0 部署基线、M1 双频道可交互原型、M2 真实文章与阅读体验。
+项目计划与验收记录见 [BLOG_DEVELOPMENT_PLAN.md](./BLOG_DEVELOPMENT_PLAN.md)。当前进度：M0 部署基线、M1 双频道可交互原型、M2 真实文章与阅读体验、M3 筛选与搜索。
 
 ## 环境
 
@@ -26,6 +26,13 @@ npm test                 # test:unit + test:e2e
 
 所有站内路径都带 `/blog/` 基路径，本地访问入口为 `http://localhost:4321/blog/`。端到端测试使用独立端口（预览 `4329`、dev `4330`），dev 阶段带 `--ignore-lock`，不会终止本机正在运行的 `npm run dev`。
 
+## 筛选与搜索
+
+- 算法频道可选标签、来源和难度，机器学习频道可选方向、类型和论文年份。多个条件取交集，复制当前 URL 可分享筛选结果。文章末尾提供同频道的较早和较新文章。
+- 点击导航栏搜索或按 Ctrl/Cmd + K 打开搜索框，Esc 关闭。按 Enter 进入 `/blog/search/?q=最短路`，可选 `channel=algorithm` 或 `channel=ml`。
+- `npm run dev` 使用本地内容的简单文本匹配，包含草稿。验证 Pagefind 分词和排序请用 `npm run build:prototype` 或 `npm run build` 后运行 `npm run preview`。只有构建出的文章会加入索引。没有文章时跳过索引。
+- 订阅地址为 `/blog/rss.xml`，站点地图为 `/blog/sitemap.xml`。部署前使用 `npm run build` 和 `npm run check:dist`，避免上传演示产物。
+
 ## 内容可见性
 
 `src/lib/content-rules.ts` 定义三种模式（由 `astro.config.mjs` 的 `PROTOTYPE_DEMO` 与 `astro dev` 决定）：
@@ -38,7 +45,7 @@ npm test                 # test:unit + test:e2e
 
 - 发布时间按北京时间（`Asia/Shanghai`）当天判断：`published` 等于当天即可见。`draft: true` 的普通文章不会进入原型构建与生产构建；`prototype: true` 的文章只用于本地演示，永远不会进入生产构建。
 - 可见性过滤发生在内容加载器写入 store 之前（`src/content.config.ts`）：隐藏文章的页面、MDX 模块、相对路径图片与组件脚本都不会进入构建图；即使先运行 `build:prototype` 再运行 `build`，产物中也不会残留原型资源。
-- `src/content/posts/` 下当前 4 篇文章均为原型测试数据（`draft: true` + `prototype: true`），生产构建只生成门户、两个频道空列表与 404 共 4 页。
+- `src/content/posts/` 下当前 4 篇文章均为原型测试数据（`draft: true` + `prototype: true`），生产构建只生成门户、两个频道空列表、搜索和 404 共 5 个 HTML 页面，另生成 RSS 和站点地图。
 - 发布工作流 `.github/workflows/deploy.yml` 额外以仓库变量 `PUBLISH_ENABLED=true` 为前提，默认不会发布到 GitHub Pages；`ci.yml` 依次执行类型检查、单元测试、生产构建与 `check:dist` 产物检查。
 
 ## 写作流程
@@ -83,7 +90,7 @@ src/
   components/ml/               MlCard（宽松圆角卡片）
   islands/ChannelStage.tsx     双频道 SVG 主视觉与切换动画
   islands/NoiseScheduleDemo.tsx 扩散前向加噪交互演示（client:visible 按需加载）
-  pages/                       门户、频道列表、文章详情、404
+  pages/                       门户、频道列表、文章详情、搜索、RSS、站点地图和 404
   styles/global.css            Tailwind v4 + 频道主题变量 + 正文/目录/图片预览样式
 templates/                     算法与机器学习写作模板（不参与构建）
 tests/visibility.mjs           可见性规则单元测试

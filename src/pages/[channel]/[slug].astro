@@ -4,9 +4,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import TableOfContents from '../../components/article/TableOfContents.astro';
 import { CHANNELS } from '../../lib/channels';
 import { parsePostId } from '../../lib/content-rules';
-import { getPosts, postTransitionName, readingMinutes } from '../../lib/posts';
+import { getPosts, postsByChannel, postTransitionName, readingMinutes } from '../../lib/posts';
 import { buildToc } from '../../lib/toc';
-import { channelHref, withBase } from '../../lib/url';
+import { channelHref, postHref, withBase } from '../../lib/url';
 import 'katex/dist/katex.min.css';
 
 export async function getStaticPaths() {
@@ -25,6 +25,10 @@ if (!parsed) {
   throw new Error(`Invalid post id: ${entry.id}`);
 }
 const channel = CHANNELS[parsed.channel];
+const siblings = postsByChannel(await getPosts(), channel.id);
+const position = siblings.findIndex(post => post.id === entry.id);
+const newer = siblings[position - 1];
+const older = siblings[position + 1];
 const d = entry.data;
 const { Content, headings } = await render(entry);
 const toc = buildToc(headings);
@@ -45,12 +49,12 @@ const updated = d.updated && d.updated > d.published ? d.updated : null;
     <a href={channelHref(channel.id)} data-back-link class="back-link">← 返回{channel.name}</a>
 
     <div class:list={['article-layout', { 'has-toc': showToc }]} data-article>
-      <article class="article-main" data-pagefind-body>
+      <article class="article-main" data-pagefind-body data-pagefind-filter={`channel:${channel.id}`}>
         <header class="mt-6">
           <p class="font-mono text-[11px] tracking-[0.22em] text-accent uppercase">
             {channel.index} / {channel.english} · {d.kind}
           </p>
-          <h1
+          <h1 data-pagefind-meta="title"
             transition:name={postTransitionName(entry.id)}
             class="article-title mt-3 text-[28px] leading-[1.25] font-semibold tracking-tight sm:text-4xl"
           >
@@ -148,7 +152,7 @@ const updated = d.updated && d.updated > d.published ? d.updated : null;
 
         {
           showToc && (
-            <details class="toc-mobile">
+            <details class="toc-mobile" data-pagefind-ignore>
               <summary>目录</summary>
               <TableOfContents items={toc} variant="inline" />
             </details>
@@ -160,6 +164,12 @@ const updated = d.updated && d.updated > d.published ? d.updated : null;
         <div class="prose">
           <Content />
         </div>
+        {(older || newer) && (
+          <nav class="siblings" aria-label="同频道文章" data-pagefind-ignore>
+            {older && <a rel="prev" href={postHref(older.id)}><small>← 上一篇</small>{older.data.title}</a>}
+            {newer && <a rel="next" href={postHref(newer.id)}><small>下一篇 →</small>{newer.data.title}</a>}
+          </nav>
+        )}
       </article>
 
       {

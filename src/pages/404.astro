@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { channelHref, homeHref } from '../lib/url';
+import { channelHref, homeHref, withBase } from '../lib/url';
 ---
 
 <BaseLayout channel="portal" title="页面未找到">
@@ -12,6 +12,7 @@ import { channelHref, homeHref } from '../lib/url';
     </p>
     <div class="mt-8 flex flex-wrap gap-3">
       <a href={homeHref()} class="btn-primary">回到首页</a>
+      <a href={withBase('/search/')} class="btn-ghost">搜索文章</a>
       <a href={channelHref('algorithm')} class="btn-ghost">算法竞赛</a>
       <a href={channelHref('ml')} class="btn-ghost">机器学习</a>
     </div>

@@ -1,0 +1,85 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPosts } from '../lib/posts';
+import { channelHref, postHref, withBase } from '../lib/url';
+import { CHANNEL_LIST } from '../lib/channels';
+const posts = await getPosts();
+const preview = import.meta.env.DEV ? posts.map(({id, data, body}) => ({
+  url: postHref(id), title: data.title, excerpt: data.description,
+  text: [data.title, data.description, ...data.tags, body].join(' ').toLowerCase(),
+})) : undefined;
+---
+<BaseLayout channel="portal" title="搜索文章 · awdec" description="搜索算法竞赛与机器学习文章的标题、标签和正文。">
+  <section class="mx-auto max-w-3xl px-5 py-14">
+    <h1 class="mb-6 text-3xl font-semibold">搜索文章</h1>
+    <article-search data-module={withBase('/pagefind/pagefind.js')} data-base={withBase('/')}
+      data-preview={preview && JSON.stringify(preview)} data-total={posts.length}>
+      <form class="search-form" action={withBase('/search/')} method="get">
+        <input type="search" name="q" placeholder="搜索标题、标签或正文" aria-label="关键词" required />
+        <select name="channel" aria-label="频道">
+          <option value="">全部</option>
+          {CHANNEL_LIST.map(c => <option value={c.id}>{c.name}</option>)}
+        </select>
+        <button>搜索</button>
+      </form>
+      <p role="status" class="my-6 text-sm text-muted">{posts.length ? '输入关键词开始搜索' : '暂无可搜索的文章'}</p>
+      <div class="results"></div>
+    </article-search>
+    <nav class="mt-8 flex gap-5 text-sm text-muted">
+      {CHANNEL_LIST.map(c => <a href={channelHref(c.id)}>{c.name} →</a>)}
+    </nav>
+  </section>
+</BaseLayout>
+<script>
+  type Hit = { url: string; title: string; excerpt: string };
+  type Result = { data(): Promise<{ url: string; meta: {title: string}; excerpt: string }> };
+  class ArticleSearch extends HTMLElement {
+    async runSearch() {
+      const params = new URLSearchParams(location.search);
+      const input = this.querySelector('input')!;
+      const select = this.querySelector('select')!;
+      const status = this.querySelector('p')!;
+      const container = this.querySelector('.results')!;
+      const q = input.value = (params.get('q') ?? '').trim();
+      const filter = params.get('channel');
+      const channel = select.value = filter === 'algorithm' || filter === 'ml' ? filter : '';
+      select.onchange = () => input.form!.requestSubmit();
+      if (!q || !Number(this.dataset.total)) return;
+      status.textContent = '正在搜索…';
+      try {
+        let hits: Hit[];
+        if (this.dataset.preview) {
+          const rows: (Hit & {text: string})[] = JSON.parse(this.dataset.preview);
+          hits = rows.filter(row => (!channel || row.url.startsWith(this.dataset.base + channel + '/')) &&
+            q.toLowerCase().split(/\s+/).every(word => row.text.includes(word)));
+        } else {
+          const pagefind = await import(/* @vite-ignore */ this.dataset.module!);
+          await pagefind.options({baseUrl: this.dataset.base});
+          const { results }: {results: Result[]} = await pagefind.search(q, channel ? {filters: {channel}} : {});
+          hits = await Promise.all(results.map(async result => {
+            const {url, meta, excerpt} = await result.data();
+            return {url, title: meta.title, excerpt: excerpt.replace(/<\/?mark>/g, '')};
+          }));
+        }
+        status.textContent = hits.length ? '找到 ' + hits.length + ' 篇文章' : '没有匹配的文章，试试其他关键词或频道。';
+        for (const hit of hits) {
+          const link = document.createElement('a');
+          link.href = hit.url;
+          const title = document.createElement('strong');
+          title.textContent = hit.title;
+          const detail = document.createElement('p');
+          detail.textContent = hit.excerpt;
+          link.append(title, detail);
+          container.append(link);
+        }
+      } catch {
+        status.textContent = '搜索索引加载失败，请刷新后重试。';
+      }
+    }
+  }
+  customElements.define('article-search', ArticleSearch);
+  // ClientRouter inserts the new document before it updates location.search.
+  document.addEventListener('astro:page-load', () => {
+    void document.querySelector<ArticleSearch>('article-search')?.runSearch();
+  });
+</script>

@@ -675,6 +675,56 @@ try {
   await page.goto(`${BASE}/no-such-page/`);
   record('未知路径呈现 404 内容', (await page.locator('h1').innerText()).includes('节点'));
 
+  // M3: 频道筛选、分享、文章导航，以及通过 ClientRouter 多次搜索。
+  await page.goto(BASE + '/algorithm/', {waitUntil: 'networkidle'});
+  const facet = value => page.locator('.post-filters label').filter({hasText: value}).first();
+  const targetCard = page.locator('a.alg-card[href="/blog/algorithm/dijkstra-heap/"]');
+  await facet('最短路').click();
+  await facet('图论').click();
+  const shared = page.url();
+  await page.reload({waitUntil: 'networkidle'});
+  record('分享链接恢复多选标签', await targetCard.isVisible() &&
+    await page.locator('.post-filters input:checked').count() === 2 &&
+    !await page.locator('a.alg-card[href*="lazy-segment-tree"]').isVisible());
+  await facet('线段树').click();
+  record('多标签取交集', !await targetCard.isVisible());
+  await page.goBack();
+  await targetCard.waitFor({state:'visible'});
+  await targetCard.click();
+  await page.locator('.siblings a').first().waitFor();
+  record('相邻文章属于当前频道', await page.locator('.siblings a').evaluateAll(links =>
+    links.every(link => link.pathname.startsWith('/blog/algorithm/'))));
+  await page.locator('[data-back-link]').click();
+  await page.waitForURL(shared, {timeout: 5000});
+  await page.locator('.post-filters button').click();
+  record('返回后清空条件', !new URL(page.url()).search && await targetCard.isVisible());
+  await page.locator('.search-link').focus();
+  await page.keyboard.press('Control+k');
+  await page.locator('dialog[open] input').waitFor();
+  await page.keyboard.press('Escape');
+  record('Esc 关闭搜索并归还焦点', await page.locator('.search-link:focus').count() === 1);
+  for (const [word, id] of [['最短路','algorithm/dijkstra-heap'],['Dijkstra','algorithm/dijkstra-heap'],
+    ['扩散','ml/diffusion-forward'],['Diffusion','ml/diffusion-forward']]) {
+    await page.keyboard.press('Control+k');
+    await page.locator('dialog[open] input').fill(word);
+    await page.keyboard.press('Enter');
+    await page.waitForURL(url => url.searchParams.get('q') === word);
+    const hit = page.locator('.results a[href="/blog/' + id + '/"]');
+    await hit.first().waitFor({timeout: 5000});
+    record('搜索结果唯一且路径正确 ' + word, await hit.count() === 1);
+  }
+  for (const channel of ['algorithm','ml']) {
+    await page.selectOption('article-search select', channel);
+    await page.waitForURL(url => url.searchParams.get('channel') === channel);
+    await page.waitForFunction(c => {
+      const status = document.querySelector('article-search [role=status]')?.textContent;
+      return document.querySelector('article-search select')?.value === c &&
+        (status?.startsWith('找到') || status?.startsWith('没有匹配'));
+    }, channel, {timeout: 5000});
+    const urls = await page.locator('.results a').evaluateAll(links => links.map(link => link.pathname));
+    record('搜索限定频道 ' + channel, urls.every(path => path.startsWith('/blog/' + channel + '/')) &&
+      (channel !== 'ml' || urls.includes('/blog/ml/diffusion-forward/')));
+  }
   record('无未捕获页面错误', pageErrors.length === 0, pageErrors.join(' | '));
 
   await context.close();

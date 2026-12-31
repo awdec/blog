@@ -1,4 +1,5 @@
 ---
+import Filters from '../../components/shared/Filters.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ChannelStage from '../../islands/ChannelStage';
 import AlgorithmCard from '../../components/algorithm/AlgorithmCard.astro';
@@ -35,14 +36,15 @@ const posts = postsByChannel(await getPosts(), channel.id);
     </div>
   </section>
 
-  <section class="mx-auto max-w-6xl px-5 pb-20 sm:px-6" aria-label={`${channel.name}文章列表`}>
+  <section data-post-list class="mx-auto max-w-6xl px-5 pb-20 sm:px-6" aria-label={`${channel.name}文章列表`}>
     <div class="flex items-baseline justify-between border-b border-line pb-4">
       <h2 class="text-lg font-semibold tracking-tight">
         {channel.id === 'algorithm' ? '专题与题解' : '论文与推导'}
       </h2>
-      <span class="font-mono text-xs text-muted">{String(posts.length).padStart(2, '0')} 篇</span>
+      <span data-count aria-live="polite" class="font-mono text-xs text-muted">{String(posts.length).padStart(2, '0')} 篇</span>
     </div>
 
+    {posts.length > 0 && <Filters posts={posts} channel={channel.id} />}
     {
       posts.length === 0 ? (
         <div class="empty-state">

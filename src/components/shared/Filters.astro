@@ -1,0 +1,67 @@
+---
+import type { PostEntry } from '../../lib/posts';
+import type { ChannelId } from '../../lib/channels';
+interface Props { posts: PostEntry[]; channel: ChannelId }
+const { posts, channel } = Astro.props;
+const labels = { tag: '标签', platform: '来源', rating: '难度', direction: '方向', kind: '类型', paperYear: '年份' };
+type Key = keyof typeof labels;
+const keys: Key[] = channel === 'algorithm' ? ['tag','platform','rating'] : ['direction','kind','paperYear'];
+const rows = posts.map(({data}) => Object.fromEntries(keys.map(key => {
+  const values = key === 'tag' ? data.tags : data[key] == null ? [] : [String(data[key])];
+  return [key, values];
+})));
+const groups = keys.map(key => ({
+  key, label: labels[key], values: [...new Set(rows.flatMap(row => row[key]))],
+})).filter(group => group.values.length);
+---
+<form class="post-filters" data-rows={JSON.stringify(rows)} hidden>
+  {groups.map(({key,label,values}) => (
+    <fieldset>
+      <legend>{label}</legend>
+      {values.map(value => (
+        <label><input class="sr-only" type="checkbox" name={key} value={value} /><span>{value}</span></label>
+      ))}
+    </fieldset>
+  ))}
+  <button type="reset" hidden>清空筛选 ×</button>
+  <p role="status" hidden>没有符合条件的文章，请调整或清空筛选。</p>
+</form>
+<script>
+  function setupFilters() {
+    const form = document.querySelector<HTMLFormElement>('.post-filters');
+    if (!form) return;
+    const list = form.closest('[data-post-list]')!;
+    const cards = list.querySelectorAll<HTMLElement>('[data-post-link]');
+    const rows: Record<string, string[]>[] = JSON.parse(form.dataset.rows!);
+    const inputs = Array.from(form.querySelectorAll('input'));
+    function render() {
+      const params = new URLSearchParams(location.search);
+      for (const input of inputs) input.checked = params.getAll(input.name).includes(input.value);
+      const selected = inputs.filter(input => input.checked);
+      let count = 0;
+      cards.forEach((card, i) => {
+        card.hidden = !selected.every(({name, value}) => rows[i][name].includes(value));
+        if (!card.hidden) count++;
+      });
+      list.querySelector('[data-count]')!.textContent = String(count).padStart(2, '0') + ' 篇';
+      form!.querySelector('button')!.hidden = !selected.length;
+      form!.querySelector('p')!.hidden = count > 0;
+    }
+    function update(clear: boolean) {
+      const url = new URL(location.href);
+      for (const input of inputs) url.searchParams.delete(input.name);
+      if (!clear) for (const input of inputs) {
+        if (input.checked) url.searchParams.append(input.name, input.value);
+      }
+      history.pushState(history.state, '', url);
+      render();
+    }
+    form.onchange = () => update(false);
+    form.onreset = e => { e.preventDefault(); update(true); };
+    render();
+    form.hidden = false;
+    window.addEventListener('popstate', render);
+    document.addEventListener('astro:before-swap', () => window.removeEventListener('popstate', render), { once: true });
+  }
+  document.addEventListener('astro:page-load', setupFilters);
+</script>

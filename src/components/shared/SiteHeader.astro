@@ -1,6 +1,6 @@
 ---
 import { CHANNEL_LIST, type ChannelId } from '../../lib/channels';
-import { channelHref, EXTERNAL_LINKS, homeHref } from '../../lib/url';
+import { channelHref, EXTERNAL_LINKS, homeHref, withBase } from '../../lib/url';
 
 interface Props {
   channel: 'portal' | ChannelId;
@@ -30,9 +30,15 @@ const { channel } = Astro.props;
         ))
       }
     </nav>
+    <a class="search-link ml-auto" href={withBase('/search/')} aria-label="搜索文章" aria-haspopup="dialog">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+      </svg>
+      <span class="hidden sm:inline">搜索</span><kbd class="hidden md:inline">Ctrl K</kbd>
+    </a>
     <a
       href={EXTERNAL_LINKS.homepage}
-      class="home-link ml-auto"
+      class="home-link"
       target="_blank"
       rel="noopener noreferrer"
     >
@@ -42,3 +48,37 @@ const { channel } = Astro.props;
     </a>
   </div>
 </header>
+<dialog class="search-dialog" aria-label="搜索文章">
+  <form class="search-form" action={withBase('/search/')} method="get">
+    <input type="search" name="q" autofocus required placeholder="搜索标题、标签或正文" aria-label="关键词" />
+    <button>搜索</button>
+    <button type="button" aria-label="关闭搜索" data-close>×</button>
+  </form>
+  <p>按 Enter 查看全部结果，Esc 关闭</p>
+</dialog>
+<script>
+  function openSearch() {
+    const dialog = document.querySelector<HTMLDialogElement>('.search-dialog')!;
+    if (dialog.open || document.querySelector('dialog[open]')) return;
+    const previous = document.activeElement as HTMLElement | null;
+    dialog.querySelector('input')!.value = new URLSearchParams(location.search).get('q') ?? '';
+    dialog.onclose = () => previous?.focus({ preventScroll: true });
+    dialog.onclick = e => {
+      if (e.target === dialog || (e.target as Element).closest('[data-close]')) dialog.close();
+    };
+    dialog.showModal();
+    dialog.querySelector('input')!.select();
+  }
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openSearch();
+    }
+  });
+  document.addEventListener('click', e => {
+    if (!(e.target as Element).closest('.search-link') || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openSearch();
+  }, true);
+</script>
