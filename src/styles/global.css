@@ -178,16 +178,18 @@
   .brand {
     display: inline-flex;
     align-items: center;
+    min-height: 44px;
     gap: 0.5rem;
     color: var(--ink);
     text-decoration: none;
   }
   .brand-mark {
-    width: 0.72rem;
-    height: 0.72rem;
-    border-radius: 2px;
-    background: linear-gradient(135deg, #52e5b0, #a78bfa);
-    box-shadow: 0 0 12px rgba(82, 229, 176, 0.35);
+    width: 2.75rem;
+    height: auto;
+    flex: none;
+  }
+  @media (max-width: 349px) {
+    .brand span { display: none; }
   }
   .channel-tab {
     position: relative;

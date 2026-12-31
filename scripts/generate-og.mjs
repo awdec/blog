@@ -1,11 +1,18 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { awPath } from '../src/lib/brand.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'public', 'og');
 mkdirSync(outDir, { recursive: true });
+
+const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+  <rect width="140" height="140" rx="28" fill="#0b2052"/>
+  <path transform="translate(9.5 47)" fill="white" d="${awPath}"/>
+</svg>`;
+const mark = `<svg class="brand-mark" viewBox="0 0 121 46" fill="currentColor"><path d="${awPath}"/></svg>`;
 
 const baseCss = `
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -28,8 +35,7 @@ const baseCss = `
   .top { display: flex; align-items: center; justify-content: space-between; }
   .brand { display: flex; align-items: center; gap: 14px; font-weight: 700; font-size: 26px; }
   .brand-mark {
-    width: 18px; height: 18px; border-radius: 4px;
-    background: var(--accent); box-shadow: 0 0 22px var(--accent);
+    width: 70px; height: auto;
   }
   .eyebrow { font-size: 16px; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
   .body { display: flex; align-items: center; justify-content: space-between; gap: 48px; }
@@ -69,7 +75,7 @@ const portal = `<!doctype html><html><style>${baseCss}
   .mini .desc { margin-top: 4px; font-size: 15px; color: var(--muted); }
 </style><body>
   <div class="top">
-    <div class="brand"><span class="brand-mark"></span>awdec</div>
+    <div class="brand">${mark}awdec</div>
     <div class="eyebrow mono">awdec / tech notes</div>
   </div>
   <div class="body">
@@ -131,7 +137,7 @@ const algorithm = `<!doctype html><html><style>${baseCss}
   pre .m { color: #7f958b; }
 </style><body>
   <div class="top">
-    <div class="brand"><span class="brand-mark"></span>awdec</div>
+    <div class="brand">${mark}awdec</div>
     <div class="eyebrow mono">CHANNEL 01 · 数字终端</div>
   </div>
   <div class="body">
@@ -175,7 +181,7 @@ const ml = `<!doctype html><html><style>${baseCss}
   .formula b { color: #60a5fa; font-weight: 600; }
 </style><body>
   <div class="top">
-    <div class="brand"><span class="brand-mark"></span>awdec</div>
+    <div class="brand">${mark}awdec</div>
     <div class="eyebrow mono">CHANNEL 02 · 未来实验室</div>
   </div>
   <div class="body">
@@ -228,6 +234,7 @@ const designs = [
 
 const browser = await launch();
 try {
+  writeFileSync(join(root, 'public', 'favicon.svg'), favicon + '\n');
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
   for (const design of designs) {
     await page.setContent(design.html, { waitUntil: 'load' });
