@@ -269,7 +269,9 @@ const badge = import.meta.env.DEV
               }
             }
 
-            const backLink = target.closest<HTMLAnchorElement>('a[data-back-link]');
+            const backLink = document.querySelector('[data-article]')
+              ? target.closest<HTMLAnchorElement>('a.channel-tab[aria-current="page"]')
+              : null;
             if (backLink) {
               const fromList = readFromList();
               const backPath = new URL(backLink.href, location.href).pathname;
@@ -301,7 +303,7 @@ const badge = import.meta.env.DEV
           const fromList = readFromList();
           const scrollSaved = readListScroll();
           const restoring = readStore('awdec:restoring') === '1';
-          if (document.querySelector('[data-back-link]')) {
+          if (document.querySelector('[data-article]')) {
             const stateMarker = readStateMarker();
             if (stateMarker && stateMarker.to === location.pathname) {
               // 浏览器前进/后退或刷新到该文章历史条目时，从 history.state 恢复来源信息

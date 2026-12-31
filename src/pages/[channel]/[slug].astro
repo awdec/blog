@@ -6,7 +6,7 @@ import { CHANNELS } from '../../lib/channels';
 import { parsePostId } from '../../lib/content-rules';
 import { getPosts, postsByChannel, postTransitionName, readingMinutes } from '../../lib/posts';
 import { buildToc } from '../../lib/toc';
-import { channelHref, postHref, withBase } from '../../lib/url';
+import { postHref, withBase } from '../../lib/url';
 import 'katex/dist/katex.min.css';
 
 export async function getStaticPaths() {
@@ -46,17 +46,12 @@ const updated = d.updated && d.updated > d.published ? d.updated : null;
 <BaseLayout channel={channel.id} title={d.title} description={d.description} type="article" image={coverSrc ?? undefined} imageAlt={d.coverAlt}>
   <div class="read-progress" aria-hidden="true"><span data-read-progress></span></div>
   <div class="mx-auto max-w-[1080px] px-5 pt-8 pb-20 sm:px-6 sm:pt-10">
-    <a href={channelHref(channel.id)} data-back-link class="back-link">← 返回{channel.name}</a>
-
     <div class:list={['article-layout', { 'has-toc': showToc }]} data-article>
       <article class="article-main" data-pagefind-body data-pagefind-filter={`channel:${channel.id}`}>
         <header class="mt-6">
-          <p class="font-mono text-[11px] tracking-[0.22em] text-accent uppercase">
-            {channel.index} / {channel.english} · {d.kind}
-          </p>
           <h1 data-pagefind-meta="title"
             transition:name={postTransitionName(entry.id)}
-            class="article-title mt-3 text-[28px] leading-[1.25] font-semibold tracking-tight sm:text-4xl"
+            class="article-title text-[28px] leading-[1.25] font-semibold tracking-tight sm:text-4xl"
           >
             {d.title}
           </h1>

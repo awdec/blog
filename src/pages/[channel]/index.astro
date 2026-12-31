@@ -23,10 +23,7 @@ const posts = postsByChannel(await getPosts(), channel.id);
   <section class="mx-auto max-w-6xl px-5 pt-10 pb-8 sm:px-6 sm:pt-14">
     <div class="stage-panel reveal" data-channel-stage data-channel={channel.id}>
       <div class="stage-copy">
-        <p class="font-mono text-[11px] tracking-[0.24em] text-accent uppercase">
-          CHANNEL {channel.index} · {channel.layout}
-        </p>
-        <h1 class="stage-title mt-3">{channel.name}</h1>
+        <h1 class="stage-title">{channel.name}</h1>
         <p class="stage-tagline">{channel.tagline}</p>
         <p class="stage-desc">{channel.description}</p>
       </div>

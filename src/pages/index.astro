@@ -83,10 +83,6 @@ const recent = posts.slice(0, 4);
             </svg>
           )}
 
-          <span class="pr-24 font-mono text-[11px] tracking-[0.22em] text-accent uppercase">
-            <span class="sm:hidden">CHANNEL {channel.index} / {channel.id === 'algorithm' ? 'ALGO' : 'ML'}</span>
-            <span class="hidden sm:inline">CHANNEL {channel.index} / {channel.english}</span>
-          </span>
           <h2 class="entry-name pr-24 text-2xl font-semibold tracking-tight">{channel.name}</h2>
           <p class="entry-desc pr-16 sm:pr-20">{channel.description}</p>
         </a>

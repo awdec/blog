@@ -225,7 +225,7 @@ try {
     JSON.stringify(algIslandInfo),
   );
 
-  await page.locator('a[data-back-link]').click();
+  await page.locator('.channel-tab[aria-current="page"]').click();
   await page.waitForURL(`${BASE}/algorithm/`);
   await page.waitForTimeout(600);
   const scrollAfter = await page.evaluate(() => window.scrollY);
@@ -248,7 +248,7 @@ try {
   await histPage.waitForURL(/\/blog\/algorithm\/dijkstra-heap\/$/);
   await histPage.waitForTimeout(450);
   const lenArticle = await histPage.evaluate(() => history.length);
-  await histPage.locator('a[data-back-link]').click();
+  await histPage.locator('.channel-tab[aria-current="page"]').click();
   await histPage.waitForURL(`${BASE}/algorithm/`);
   await histPage.waitForTimeout(650);
   const lenBack = await histPage.evaluate(() => history.length);
@@ -263,7 +263,7 @@ try {
 
   // 6c. 直达文章时返回链接是普通导航
   await histPage.goto(`${BASE}/ml/attention-scaling/`, { waitUntil: 'networkidle' });
-  await histPage.locator('a[data-back-link]').click();
+  await histPage.locator('.channel-tab[aria-current="page"]').click();
   await histPage.waitForURL(`${BASE}/ml/`);
   record('直达文章点击返回进入所属频道', histPage.url() === `${BASE}/ml/`, histPage.url());
   record('历史流程无未捕获错误', histErrors.length === 0, histErrors.join(' | '));
@@ -298,7 +298,7 @@ try {
     activeAfterLastToc.length === 1 && activeAfterLastToc[0] === '复杂度与易错点',
     activeAfterLastToc.join(','),
   );
-  await tocPage.locator('a[data-back-link]').click();
+  await tocPage.locator('.channel-tab[aria-current="page"]').click();
   await tocPage.waitForURL(`${BASE}/algorithm/`, { timeout: 5000 });
   await tocPage.waitForTimeout(500);
   const lenAfterBack = await tocPage.evaluate(() => history.length);
@@ -324,7 +324,7 @@ try {
   await directPage.waitForTimeout(450);
   await directPage.goto(`${BASE}/ml/attention-scaling/`, { waitUntil: 'networkidle' });
   await directPage.waitForTimeout(300);
-  await directPage.locator('a[data-back-link]').click();
+  await directPage.locator('.channel-tab[aria-current="page"]').click();
   await directPage.waitForURL(`${BASE}/ml/`, { timeout: 5000 });
   record(
     '从算法文章直达机器学习文章后返回进入所属频道',
@@ -353,7 +353,7 @@ try {
   await forwardPage.goForward();
   await forwardPage.waitForURL(/\/blog\/algorithm\/dijkstra-heap\/$/, { timeout: 5000 });
   await forwardPage.waitForTimeout(550);
-  await forwardPage.locator('a[data-back-link]').click();
+  await forwardPage.locator('.channel-tab[aria-current="page"]').click();
   await forwardPage.waitForURL(`${BASE}/algorithm/`, { timeout: 5000 });
   await forwardPage.waitForTimeout(500);
   const lenForwardAfter = await forwardPage.evaluate(() => history.length);
@@ -379,7 +379,7 @@ try {
   await page.waitForTimeout(400);
   record(
     '直达文章时返回入口指向所属频道',
-    (await page.locator('a[data-back-link]').getAttribute('href')) === '/blog/ml/',
+    (await page.locator('.channel-tab[aria-current="page"]').getAttribute('href')) === '/blog/ml/',
   );
   record('ML 文章渲染块级公式', (await page.locator('.katex-display').count()) >= 1);
 
@@ -799,7 +799,7 @@ try {
   await page.locator('.siblings a').first().waitFor();
   record('相邻文章属于当前频道', await page.locator('.siblings a').evaluateAll(links =>
     links.every(link => link.pathname.startsWith('/blog/algorithm/'))));
-  await page.locator('[data-back-link]').click();
+  await page.locator('.channel-tab[aria-current="page"]').click();
   await page.waitForURL(shared, {timeout: 5000});
   await page.locator('.post-filters button').click();
   record('返回后清空条件', !new URL(page.url()).search && await targetCard.isVisible());
