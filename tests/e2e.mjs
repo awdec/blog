@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -10,15 +10,21 @@ const BASE = `http://localhost:${PORT}/blog`;
 const shotsDir = process.env.SHOTS_DIR ? join(root, process.env.SHOTS_DIR) : null;
 if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 
-function startPreview() {
-  const astroBin = join(root, 'node_modules', 'astro', 'bin', 'astro.mjs');
-  return spawn(process.execPath, [astroBin, 'preview', '--port', String(PORT)], {
+const PROTOTYPE_POSTS = {
+  algorithm: ['dijkstra-heap', 'lazy-segment-tree'],
+  ml: ['diffusion-forward', 'attention-scaling'],
+};
+
+const astroBin = join(root, 'node_modules', 'astro', 'bin', 'astro.mjs');
+
+function startServer(args) {
+  return spawn(process.execPath, [astroBin, ...args], {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
 
-async function waitForServer(url, attempts = 60) {
+async function waitForServer(url, attempts = 80) {
   for (let i = 0; i < attempts; i++) {
     try {
       const res = await fetch(url);
@@ -26,7 +32,20 @@ async function waitForServer(url, attempts = 60) {
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error(`Preview server did not start at ${url}`);
+  throw new Error(`Server did not start at ${url}`);
+}
+
+async function launchBrowser() {
+  const channels = process.env.PW_CHANNEL ? [process.env.PW_CHANNEL] : ['msedge', 'chrome'];
+  let lastError;
+  for (const channel of channels) {
+    try {
+      return await chromium.launch({ channel, headless: true });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 const results = [];
@@ -35,7 +54,7 @@ function record(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`);
 }
 
-const server = startPreview();
+const server = startServer(['preview', '--port', String(PORT)]);
 let serverStderr = '';
 server.stderr.on('data', (chunk) => {
   serverStderr += String(chunk);
@@ -48,9 +67,12 @@ try {
     if (serverStderr.trim()) console.error(serverStderr.trim());
     throw error;
   }
-  browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'msedge', headless: true });
+  browser = await launchBrowser();
 
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: `http://localhost:${PORT}`,
+  });
   const page = await context.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(String(error)));
@@ -64,7 +86,15 @@ try {
   await page.waitForTimeout(900);
   record('门户加载', (await page.locator('h1').innerText()).includes('把推导写清楚'));
   record('门户双频道入口', (await page.locator('a.channel-entry').count()) === 2);
-  record('门户最近更新展示四篇原型文章', (await page.locator('.recent-row').count()) === 4);
+  record(
+    '门户最近更新固定展示最新 4 篇',
+    (await page.locator('.recent-row').count()) === 4,
+    `count=${await page.locator('.recent-row').count()}`,
+  );
+  record(
+    '原型构建页脚显示原型模式标识',
+    (await page.locator('[data-demo-badge]').innerText()).includes('原型演示'),
+  );
   await shot('01-portal-1440.png');
 
   // 2. 进入算法频道
@@ -72,7 +102,16 @@ try {
   await page.waitForURL(`${BASE}/algorithm/`);
   await page.waitForTimeout(500);
   record('进入算法频道（/blog 子路径）', page.url() === `${BASE}/algorithm/`);
-  record('算法列表卡片数量', (await page.locator('.alg-card').count()) === 2);
+  const algFixtureLinks = await Promise.all(
+    PROTOTYPE_POSTS.algorithm.map((slug) =>
+      page.locator(`a.alg-card[href="/blog/algorithm/${slug}/"]`).count(),
+    ),
+  );
+  record(
+    '算法列表包含指定原型文章卡片',
+    algFixtureLinks.every((count) => count === 1) && (await page.locator('.alg-card').count()) >= 2,
+    algFixtureLinks.join(','),
+  );
   record(
     '算法主视觉初始状态',
     (await page.locator('[data-stage-channel]').getAttribute('data-stage-channel')) === 'algorithm',
@@ -90,9 +129,15 @@ try {
   await page.waitForURL(`${BASE}/ml/`, { timeout: 3000 });
   record('频道切换动画完成后跳转到 /blog/ml/', page.url() === `${BASE}/ml/`);
   await page.waitForTimeout(500);
+  const mlFixtureLinks = await Promise.all(
+    PROTOTYPE_POSTS.ml.map((slug) => page.locator(`a.ml-card[href="/blog/ml/${slug}/"]`).count()),
+  );
   record(
-    '机器学习列表使用独立卡片',
-    (await page.locator('.ml-card').count()) === 2 && (await page.locator('.alg-card').count()) === 0,
+    '机器学习列表使用独立卡片并包含指定原型文章',
+    mlFixtureLinks.every((count) => count === 1) &&
+      (await page.locator('.ml-card').count()) >= 2 &&
+      (await page.locator('.alg-card').count()) === 0,
+    mlFixtureLinks.join(','),
   );
   await shot('03-ml-1440.png');
 
@@ -127,7 +172,7 @@ try {
   }
   record('连续切换 10 次无状态错配', tenOk);
 
-  // 6. 列表 -> 文章：共享标题、返回恢复滚动位置
+  // 6. 列表 -> 文章：共享标题、代码复制、标题锚点、返回恢复滚动位置
   await page.setViewportSize({ width: 900, height: 420 });
   await page.goto(`${BASE}/algorithm/`, { waitUntil: 'networkidle' });
   const scrollBefore = await page.evaluate(() => {
@@ -135,11 +180,11 @@ try {
     return window.scrollY;
   });
   await page.waitForTimeout(200);
-  const card = page.locator('.alg-card').last();
+  const card = page.locator('a.alg-card[href="/blog/algorithm/dijkstra-heap/"]');
   const titleBefore = await card.locator('h3').innerText();
   await card.click();
-  await page.waitForURL(/\/blog\/algorithm\/[a-z0-9-]+\/$/);
-  await page.waitForTimeout(450);
+  await page.waitForURL(/\/blog\/algorithm\/dijkstra-heap\/$/);
+  await page.waitForTimeout(500);
   const articleTitle = await page.locator('h1.article-title').innerText();
   record('列表标题与详情标题一致', articleTitle === titleBefore, `${titleBefore} -> ${articleTitle}`);
   const vtName = await page
@@ -150,6 +195,36 @@ try {
     '文章页渲染公式与代码框',
     (await page.locator('.katex').count()) > 0 && (await page.locator('.expressive-code').count()) > 0,
   );
+
+  await page.locator('.expressive-code .copy button').first().click();
+  await page.waitForTimeout(350);
+  let clipboardText = '';
+  try {
+    clipboardText = await page.evaluate(() => navigator.clipboard.readText());
+  } catch (error) {
+    clipboardText = `ERROR: ${error.message}`;
+  }
+  record(
+    '代码块复制按钮写入剪贴板',
+    clipboardText.includes('#include <bits/stdc++.h>'),
+    JSON.stringify(clipboardText.slice(0, 36)),
+  );
+  record(
+    '算法文章包含标题锚点',
+    (await page.locator('.prose .heading-anchor[href="#问题与条件"]').count()) === 1,
+  );
+  const algIslandInfo = await page.evaluate(() => ({
+    islands: document.querySelectorAll('astro-island').length,
+    demoScripts: performance
+      .getEntriesByType('resource')
+      .filter((entry) => /NoiseScheduleDemo/.test(entry.name)).length,
+  }));
+  record(
+    '普通文章不包含交互岛屿或其脚本',
+    algIslandInfo.islands === 0 && algIslandInfo.demoScripts === 0,
+    JSON.stringify(algIslandInfo),
+  );
+
   await page.locator('a[data-back-link]').click();
   await page.waitForURL(`${BASE}/algorithm/`);
   await page.waitForTimeout(600);
@@ -160,27 +235,256 @@ try {
     `before=${scrollBefore}, after=${scrollAfter}`,
   );
 
-  // 7. 直达文章
+  // 6b. 返回列表不新增历史记录，浏览器后退回到上上页
+  const histContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const histPage = await histContext.newPage();
+  const histErrors = [];
+  histPage.on('pageerror', (error) => histErrors.push(String(error)));
+  await histPage.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await histPage.locator('a.channel-entry[data-channel="algorithm"]').click();
+  await histPage.waitForURL(`${BASE}/algorithm/`);
+  await histPage.waitForTimeout(450);
+  await histPage.locator('a.alg-card[href="/blog/algorithm/dijkstra-heap/"]').click();
+  await histPage.waitForURL(/\/blog\/algorithm\/dijkstra-heap\/$/);
+  await histPage.waitForTimeout(450);
+  const lenArticle = await histPage.evaluate(() => history.length);
+  await histPage.locator('a[data-back-link]').click();
+  await histPage.waitForURL(`${BASE}/algorithm/`);
+  await histPage.waitForTimeout(650);
+  const lenBack = await histPage.evaluate(() => history.length);
+  record('点击返回列表不新增历史记录', lenBack === lenArticle, `${lenArticle} -> ${lenBack}`);
+  await histPage.goBack();
+  await histPage.waitForTimeout(650);
+  record('返回列表后浏览器后退回上上页', histPage.url() === `${BASE}/`, histPage.url());
+  record(
+    '后退后的页面内容正确（首页）',
+    (await histPage.locator('h1').first().innerText()).includes('把推导写清楚'),
+  );
+
+  // 6c. 直达文章时返回链接是普通导航
+  await histPage.goto(`${BASE}/ml/attention-scaling/`, { waitUntil: 'networkidle' });
+  await histPage.locator('a[data-back-link]').click();
+  await histPage.waitForURL(`${BASE}/ml/`);
+  record('直达文章点击返回进入所属频道', histPage.url() === `${BASE}/ml/`, histPage.url());
+  record('历史流程无未捕获错误', histErrors.length === 0, histErrors.join(' | '));
+  await histContext.close();
+
+  // 7. 直达机器学习文章（MDX）：目录、进度、锚点、图片放大、按需岛屿
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${BASE}/ml/diffusion-forward/`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(400);
   record(
     '直达文章时返回入口指向所属频道',
     (await page.locator('a[data-back-link]').getAttribute('href')) === '/blog/ml/',
   );
   record('ML 文章渲染块级公式', (await page.locator('.katex-display').count()) >= 1);
+
+  const tocCount = await page.locator('.toc-aside a[data-toc-link]').count();
+  const tocFirstText = await page.locator('.toc-aside a[data-toc-link]').first().innerText();
+  record(
+    '宽屏显示粘性目录且目录文本不含锚点符号',
+    (await page.locator('.toc-aside').isVisible()) &&
+      (await page.locator('.toc-mobile').isHidden()) &&
+      tocCount >= 5 &&
+      !tocFirstText.includes('#'),
+    `links=${tocCount}, first=${tocFirstText}`,
+  );
+  record(
+    '正文标题生成锚点链接',
+    (await page.locator('.prose .heading-anchor[href="#公式推导"]').count()) >= 1,
+  );
+
+  const islandBefore = await page.evaluate(() => ({
+    ssr: document.querySelector('astro-island')?.hasAttribute('ssr') ?? null,
+    loaded: performance
+      .getEntriesByType('resource')
+      .some((entry) => /NoiseScheduleDemo/.test(entry.name)),
+  }));
+  record(
+    '交互演示进入视口前不水合也不加载脚本',
+    islandBefore.ssr === true && islandBefore.loaded === false,
+    JSON.stringify(islandBefore),
+  );
+
+  const progressScale = () =>
+    page.evaluate(() => {
+      const el = document.querySelector('[data-read-progress]');
+      if (!el) return -1;
+      const transform = getComputedStyle(el).transform;
+      if (!transform || transform === 'none') return 0;
+      return new DOMMatrixReadOnly(transform).a;
+    });
+  const scaleTop = await progressScale();
+
+  await page.locator('.toc-aside a[data-toc-link="公式推导"]').click();
+  await page.waitForTimeout(950);
+  const headingTop = await page.evaluate(
+    () => Math.round(document.getElementById('公式推导').getBoundingClientRect().top),
+  );
+  const activeAfterClick = await page.locator('.toc-aside a.is-active').allInnerTexts();
+  const scaleAfterClick = await progressScale();
+  record(
+    '点击目录定位到章节并同步 URL 哈希',
+    decodeURIComponent(page.url()).endsWith('#公式推导') && headingTop >= 0 && headingTop <= 160,
+    `top=${headingTop}, url=${decodeURIComponent(page.url())}`,
+  );
+  record(
+    '目录指示与滚动进度随之更新',
+    activeAfterClick.length === 1 &&
+      activeAfterClick[0] === '公式推导' &&
+      scaleAfterClick > scaleTop + 0.1,
+    `active=${activeAfterClick.join(',')}, scale=${scaleTop.toFixed(2)}->${scaleAfterClick.toFixed(2)}`,
+  );
+
+  await page.evaluate(() => document.getElementById('数值验证').scrollIntoView());
+  await page.waitForTimeout(350);
+  const activeAfterScroll = await page.locator('.toc-aside a.is-active').allInnerTexts();
+  record(
+    '滚动到章节时目录指示跟随',
+    activeAfterScroll.length === 1 && activeAfterScroll[0] === '数值验证',
+    activeAfterScroll.join(','),
+  );
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(450);
+  const scaleBottom = await progressScale();
+  record('滚动到底部时进度条完成', scaleBottom >= 0.99, `scale=${scaleBottom.toFixed(3)}`);
+
+  await page.locator('.article-figure img').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  const figureInfo = await page.evaluate(() => {
+    const img = document.querySelector('.article-figure img');
+    return {
+      src: img?.getAttribute('src') ?? '',
+      caption: document.querySelector('.article-figure figcaption')?.textContent ?? '',
+      zoomButtons: document.querySelectorAll('.figure-zoom-btn').length,
+    };
+  });
+  record(
+    '文章图片输出为带图注的 figure 并生成放大按钮',
+    figureInfo.src.startsWith('/blog/_astro/') &&
+      figureInfo.caption.includes('图 1') &&
+      figureInfo.zoomButtons === 1,
+    JSON.stringify(figureInfo.src),
+  );
+  await page.locator('.article-figure img').click();
+  await page.waitForTimeout(250);
+  const dialogAfterImg = await page.evaluate(() => {
+    const dialog = document.querySelector('dialog[data-lightbox]');
+    const preview = dialog?.querySelector('[data-lightbox-img]');
+    return {
+      open: dialog?.open ?? false,
+      src: preview?.getAttribute('src') ?? '',
+      alt: preview?.getAttribute('alt') ?? '',
+    };
+  });
+  record(
+    '点击图片打开放大预览',
+    dialogAfterImg.open && dialogAfterImg.src.includes('/blog/_astro/') && dialogAfterImg.alt.includes('图 1'),
+  );
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  record(
+    'Esc 关闭图片预览',
+    (await page.locator('dialog[data-lightbox]').evaluate((el) => el.open)) === false,
+  );
+  await page.locator('.figure-zoom-btn').click();
+  await page.waitForTimeout(200);
+  const openedByButton = await page.locator('dialog[data-lightbox]').evaluate((el) => el.open);
+  await page.locator('[data-lightbox-close]').click();
+  await page.waitForTimeout(200);
+  const closedByButton = await page.locator('dialog[data-lightbox]').evaluate((el) => el.open);
+  record('放大按钮与关闭按钮可用', openedByButton === true && closedByButton === false);
+
+  await page.locator('[data-noise-demo]').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => !document.querySelector('astro-island')?.hasAttribute('ssr'), null, {
+    timeout: 8000,
+  });
+  const islandLoaded = await page.evaluate(() =>
+    performance.getEntriesByType('resource').some((entry) => /NoiseScheduleDemo/.test(entry.name)),
+  );
+  record('滚动到交互演示后按需加载并水合', islandLoaded);
+  const demoInitial = await page.locator('[data-demo-value]').innerText();
+  await page.locator('#noise-step').focus();
+  await page.keyboard.press('Home');
+  await page.waitForTimeout(120);
+  const demoAtZero = {
+    value: await page.locator('[data-demo-value]').innerText(),
+    signal: await page.locator('[data-demo-signal]').innerText(),
+    noise: await page.locator('[data-demo-noise]').innerText(),
+  };
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(120);
+  const demoAtOne = await page.locator('[data-demo-value]').innerText();
+  record(
+    '交互演示可响应键盘操作',
+    demoInitial.includes('500') &&
+      demoAtZero.value === 't = 0' &&
+      demoAtZero.signal === '1.000' &&
+      demoAtZero.noise === '0.000' &&
+      demoAtOne === 't = 1',
+    JSON.stringify({ demoInitial, demoAtZero, demoAtOne }),
+  );
   await shot('04-article-ml-1440.png');
 
-  // 8. 390px 检查横向溢出
+  // 8. 390px 检查横向溢出、移动端目录与内部滚动容器
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const mpage = await mobile.newPage();
+  const mobileErrors = [];
+  mpage.on('pageerror', (error) => mobileErrors.push(String(error)));
   const overflow = {};
-  for (const path of ['/', '/algorithm/', '/ml/', '/algorithm/dijkstra-heap/', '/ml/diffusion-forward/', '/missing-page/']) {
+  for (const path of [
+    '/',
+    '/algorithm/',
+    '/ml/',
+    '/algorithm/dijkstra-heap/',
+    '/ml/diffusion-forward/',
+    '/missing-page/',
+  ]) {
     await mpage.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
     await mpage.waitForTimeout(250);
     overflow[path] = await mpage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   }
   record('390px 各页面无横向溢出', Object.values(overflow).every((value) => value <= 0), JSON.stringify(overflow));
+
+  await mpage.goto(`${BASE}/ml/diffusion-forward/`, { waitUntil: 'networkidle' });
+  await mpage.waitForTimeout(300);
+  record(
+    '390px 宽屏目录隐藏、改为可收起目录面板',
+    (await mpage.locator('.toc-aside').isHidden()) && (await mpage.locator('.toc-mobile').isVisible()),
+  );
+  const scrollable = await mpage.evaluate(() => {
+    const canScroll = (el) =>
+      el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX);
+    return {
+      formula: Array.from(document.querySelectorAll('.katex-display')).some(canScroll),
+      table: Array.from(document.querySelectorAll('.prose table')).some(canScroll),
+      code: Array.from(document.querySelectorAll('.expressive-code pre')).some(canScroll),
+    };
+  });
+  record(
+    '390px 长公式、宽表格与长代码在各自容器内横向滚动',
+    scrollable.formula && scrollable.table && scrollable.code,
+    JSON.stringify(scrollable),
+  );
+  await mpage.locator('.toc-mobile summary').click();
+  await mpage.locator('.toc-mobile a[data-toc-link="数值验证"]').click();
+  await mpage.waitForTimeout(950);
+  const mobileHeadingTop = await mpage.evaluate(
+    () => Math.round(document.getElementById('数值验证').getBoundingClientRect().top),
+  );
+  record(
+    '移动端目录点击后定位章节并更新 URL',
+    decodeURIComponent(mpage.url()).endsWith('#数值验证') && mobileHeadingTop >= 0 && mobileHeadingTop <= 160,
+    `top=${mobileHeadingTop}`,
+  );
+  await mpage.locator('.article-figure img').scrollIntoViewIfNeeded();
+  await mpage.locator('.figure-zoom-btn').click();
+  await mpage.waitForTimeout(200);
+  const mobileDialogOpen = await mpage.locator('dialog[data-lightbox]').evaluate((el) => el.open);
+  await mpage.locator('[data-lightbox-close]').click();
+  record('390px 图片放大可用', mobileDialogOpen === true);
+  record('390px 移动端无未捕获错误', mobileErrors.length === 0, mobileErrors.join(' | '));
 
   if (shotsDir) {
     const mobileShots = [
@@ -192,13 +496,54 @@ try {
     ];
     for (const [name, path] of mobileShots) {
       await mpage.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
-      await mpage.waitForTimeout(750);
+      await mpage.waitForTimeout(600);
       await mpage.screenshot({ path: join(shotsDir, name) });
     }
   }
   await mobile.close();
 
-  // 9. 减少动态效果
+  // 9. 关闭 JavaScript 后仍可阅读正文与代码
+  const nojs = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    javaScriptEnabled: false,
+  });
+  const npage = await nojs.newPage();
+  await npage.goto(`${BASE}/ml/diffusion-forward/`, { waitUntil: 'load' });
+  await npage.locator('.article-figure img').scrollIntoViewIfNeeded();
+  await npage.waitForTimeout(700);
+  const nojsInfo = await npage.evaluate(() => ({
+    title: document.querySelector('h1.article-title')?.textContent ?? '',
+    body: document.querySelector('.prose')?.textContent ?? '',
+    katex: document.querySelectorAll('.katex').length,
+    code: document.querySelector('.expressive-code pre')?.textContent ?? '',
+    imgWidth: document.querySelector('.article-figure img')?.naturalWidth ?? 0,
+    tocLink: document.querySelectorAll('.toc-mobile a[href="#公式推导"]').length,
+    zoomButtons: document.querySelectorAll('.figure-zoom-btn').length,
+  }));
+  record(
+    '关闭 JavaScript 仍可阅读正文、公式、图片与目录',
+    nojsInfo.title.includes('扩散模型的前向加噪过程') &&
+      nojsInfo.body.includes('马尔可夫链') &&
+      nojsInfo.katex > 10 &&
+      nojsInfo.code.includes('def q_sample') &&
+      nojsInfo.imgWidth > 0 &&
+      nojsInfo.tocLink >= 1,
+    JSON.stringify({ katex: nojsInfo.katex, imgWidth: nojsInfo.imgWidth, zoom: nojsInfo.zoomButtons }),
+  );
+  record('关闭 JavaScript 时不渲染无效的放大按钮', nojsInfo.zoomButtons === 0);
+  await npage.goto(`${BASE}/algorithm/dijkstra-heap/`, { waitUntil: 'load' });
+  const nojsAlg = await npage.evaluate(() => ({
+    code: document.querySelector('.expressive-code pre')?.textContent ?? '',
+    toc: document.querySelectorAll('.toc-mobile a[data-toc-link]').length,
+    zoomButtons: document.querySelectorAll('.figure-zoom-btn').length,
+  }));
+  record(
+    '关闭 JavaScript 仍可阅读算法文章代码与目录',
+    nojsAlg.code.includes('#include <bits/stdc++.h>') && nojsAlg.toc >= 3 && nojsAlg.zoomButtons === 0,
+  );
+  await nojs.close();
+
+  // 10. 减少动态效果
   const reduced = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const rpage = await reduced.newPage();
   await rpage.goto(`${BASE}/algorithm/`, { waitUntil: 'networkidle' });
@@ -214,7 +559,7 @@ try {
   record('减少动态效果时关闭入场动画', revealAnim === 'none' || revealAnim === '', revealAnim);
   await reduced.close();
 
-  // 10. 404
+  // 11. 404
   const res404 = await page.goto(`${BASE}/404.html`);
   record('404 页面可直接访问', res404?.status() === 200 && (await page.locator('h1').innerText()).includes('节点'));
   await page.goto(`${BASE}/no-such-page/`);
@@ -223,6 +568,45 @@ try {
   record('无未捕获页面错误', pageErrors.length === 0, pageErrors.join(' | '));
 
   await context.close();
+
+  // 12. 开发服务器：草稿可见、保存 Markdown 后自动刷新
+  const probeDir = join(root, 'src', 'content', 'posts', 'algorithm', 'hmr-probe');
+  const probeFile = join(probeDir, 'index.md');
+  const probePost = (title) =>
+    `---\ntitle: "${title}"\ndescription: "验证保存后自动刷新。"\npublished: "2026-12-31"\ntags: ["测试"]\ndraft: true\nkind: "算法专题"\n---\n\n## 测试\n\n正文内容。\n`;
+  let devServer;
+  try {
+    mkdirSync(probeDir, { recursive: true });
+    writeFileSync(probeFile, probePost('保存刷新探针 A'));
+    const devPort = Number(process.env.E2E_DEV_PORT || 4330);
+    devServer = startServer(['dev', '--port', String(devPort), '--ignore-lock']);
+    const devBase = `http://localhost:${devPort}/blog`;
+    await waitForServer(`${devBase}/algorithm/hmr-probe/`, 120);
+    const devContext = await browser.newContext({ viewport: { width: 1024, height: 800 } });
+    const devPage = await devContext.newPage();
+    await devPage.goto(`${devBase}/algorithm/hmr-probe/`, { waitUntil: 'networkidle' });
+    const firstTitle = await devPage.locator('h1.article-title').innerText();
+    record('dev 服务器展示带草稿的探针文章', firstTitle.includes('保存刷新探针 A'), firstTitle);
+    record(
+      'dev 页脚标注开发模式',
+      (await devPage.locator('[data-demo-badge]').innerText()).includes('开发模式'),
+    );
+    writeFileSync(probeFile, probePost('保存刷新探针 B'));
+    let refreshed = false;
+    try {
+      await devPage.waitForFunction(
+        () => document.querySelector('h1.article-title')?.textContent?.includes('保存刷新探针 B'),
+        null,
+        { timeout: 15000 },
+      );
+      refreshed = true;
+    } catch {}
+    record('修改 Markdown 保存后页面自动刷新', refreshed);
+    await devContext.close();
+  } finally {
+    if (devServer) devServer.kill();
+    rmSync(probeDir, { recursive: true, force: true });
+  }
 } finally {
   if (browser) await browser.close();
   server.kill();

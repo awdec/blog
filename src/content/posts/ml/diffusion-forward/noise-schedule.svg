@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="400" viewBox="0 0 720 400" role="img" aria-labelledby="title desc">
+<title id="title">前向加噪过程中信号系数与噪声系数的变化</title>
+<desc id="desc">随 t 从 0 增到 999，信号系数从 1 下降到约 0.006，噪声系数从 0 上升到接近 1。</desc>
+<rect width="720" height="400" rx="16" fill="#0f1226" />
+<rect x="0.5" y="0.5" width="719" height="399" rx="15.5" fill="none" stroke="rgba(167,139,250,0.28)" />
+<g font-family="system-ui, -apple-system, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">
+<line x1="58" y1="340" x2="692" y2="340" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+<text x="48" y="344" text-anchor="end" font-size="11" fill="#9b98bb">0.00</text>
+<line x1="58" y1="263.5" x2="692" y2="263.5" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+<text x="48" y="267.5" text-anchor="end" font-size="11" fill="#9b98bb">0.25</text>
+<line x1="58" y1="187" x2="692" y2="187" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+<text x="48" y="191" text-anchor="end" font-size="11" fill="#9b98bb">0.50</text>
+<line x1="58" y1="110.5" x2="692" y2="110.5" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+<text x="48" y="114.5" text-anchor="end" font-size="11" fill="#9b98bb">0.75</text>
+<line x1="58" y1="34" x2="692" y2="34" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+<text x="48" y="38" text-anchor="end" font-size="11" fill="#9b98bb">1.00</text>
+<line x1="58" y1="34" x2="58" y2="340" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+<text x="58" y="360" text-anchor="middle" font-size="11" fill="#9b98bb">0</text>
+<line x1="216.7" y1="34" x2="216.7" y2="340" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+<text x="216.7" y="360" text-anchor="middle" font-size="11" fill="#9b98bb">250</text>
+<line x1="375.3" y1="34" x2="375.3" y2="340" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+<text x="375.3" y="360" text-anchor="middle" font-size="11" fill="#9b98bb">500</text>
+<line x1="534" y1="34" x2="534" y2="340" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+<text x="534" y="360" text-anchor="middle" font-size="11" fill="#9b98bb">750</text>
+<line x1="692" y1="34" x2="692" y2="340" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+<text x="692" y="360" text-anchor="middle" font-size="11" fill="#9b98bb">999</text>
+<line x1="58" y1="340" x2="692" y2="340" stroke="rgba(255,255,255,0.32)" stroke-width="1.2" />
+<line x1="58" y1="34" x2="58" y2="340" stroke="rgba(255,255,255,0.32)" stroke-width="1.2" />
+<text x="375" y="388" text-anchor="middle" font-size="12" fill="#9b98bb">时间步 t（线性 β 调度，T = 1000）</text>
+<text x="18" y="187" text-anchor="middle" font-size="12" fill="#9b98bb" transform="rotate(-90 18 187)">系数大小</text>
+<path d="M58 336.9 L64.3 325.7 L70.7 315.8 L77 306.1 L83.4 296.5 L89.7 287 L96.1 277.5 L102.4 268.2 L108.8 259 L115.1 249.9 L121.5 240.9 L127.8 232.1 L134.2 223.4 L140.5 214.9 L146.8 206.6 L153.2 198.4 L159.5 190.4 L165.9 182.7 L172.2 175.1 L178.6 167.8 L184.9 160.6 L191.3 153.7 L197.6 147 L204 140.5 L210.3 134.3 L216.7 128.3 L223 122.5 L229.4 117 L235.7 111.7 L242 106.6 L248.4 101.8 L254.7 97.2 L261.1 92.8 L267.4 88.6 L273.8 84.7 L280.1 80.9 L286.5 77.4 L292.8 74.1 L299.2 70.9 L305.5 68 L311.9 65.2 L318.2 62.6 L324.5 60.2 L330.9 57.9 L337.2 55.8 L343.6 53.9 L349.9 52.1 L356.3 50.4 L362.6 48.9 L369 47.5 L375.3 46.1 L381.7 44.9 L388 43.8 L394.4 42.8 L400.7 41.9 L407 41.1 L413.4 40.3 L419.7 39.6 L426.1 39 L432.4 38.4 L438.8 37.9 L445.1 37.5 L451.5 37.1 L457.8 36.7 L464.2 36.4 L470.5 36.1 L476.9 35.8 L483.2 35.6 L489.6 35.4 L495.9 35.2 L502.2 35.1 L508.6 34.9 L514.9 34.8 L521.3 34.7 L527.6 34.6 L534 34.5 L540.3 34.4 L546.7 34.4 L553 34.3 L559.4 34.3 L565.7 34.2 L572.1 34.2 L578.4 34.2 L584.7 34.1 L591.1 34.1 L597.4 34.1 L603.8 34.1 L610.1 34.1 L616.5 34.1 L622.8 34 L629.2 34 L635.5 34 L641.9 34 L648.2 34 L654.6 34 L660.9 34 L667.2 34 L673.6 34 L679.9 34 L686.3 34 L692 34" fill="none" stroke="#60a5fa" stroke-width="3" stroke-linecap="round" />
+<path d="M58 34 L64.3 34.3 L70.7 35 L77 35.9 L83.4 37.1 L89.7 38.6 L96.1 40.4 L102.4 42.5 L108.8 44.9 L115.1 47.6 L121.5 50.5 L127.8 53.7 L134.2 57.1 L140.5 60.7 L146.8 64.6 L153.2 68.7 L159.5 73 L165.9 77.5 L172.2 82.2 L178.6 87.1 L184.9 92.1 L191.3 97.2 L197.6 102.5 L204 107.9 L210.3 113.4 L216.7 119 L223 124.7 L229.4 130.5 L235.7 136.2 L242 142.1 L248.4 147.9 L254.7 153.8 L261.1 159.7 L267.4 165.5 L273.8 171.4 L280.1 177.2 L286.5 182.9 L292.8 188.6 L299.2 194.3 L305.5 199.9 L311.9 205.4 L318.2 210.8 L324.5 216.1 L330.9 221.3 L337.2 226.4 L343.6 231.5 L349.9 236.3 L356.3 241.1 L362.6 245.7 L369 250.3 L375.3 254.7 L381.7 258.9 L388 263 L394.4 267 L400.7 270.8 L407 274.6 L413.4 278.1 L419.7 281.6 L426.1 284.9 L432.4 288 L438.8 291.1 L445.1 294 L451.5 296.7 L457.8 299.4 L464.2 301.9 L470.5 304.3 L476.9 306.6 L483.2 308.8 L489.6 310.8 L495.9 312.8 L502.2 314.6 L508.6 316.4 L514.9 318 L521.3 319.6 L527.6 321 L534 322.4 L540.3 323.7 L546.7 324.9 L553 326.1 L559.4 327.1 L565.7 328.1 L572.1 329 L578.4 329.9 L584.7 330.7 L591.1 331.5 L597.4 332.2 L603.8 332.8 L610.1 333.4 L616.5 334 L622.8 334.5 L629.2 335 L635.5 335.4 L641.9 335.8 L648.2 336.2 L654.6 336.5 L660.9 336.8 L667.2 337.1 L673.6 337.4 L679.9 337.6 L686.3 337.9 L692 338.1" fill="none" stroke="#a78bfa" stroke-width="3" stroke-linecap="round" />
+<g font-size="12">
+<line x1="502" y1="52" x2="528" y2="52" stroke="#a78bfa" stroke-width="3" stroke-linecap="round" />
+<text x="534" y="56" fill="#e9e6f8">信号系数 √ᾱₜ</text>
+<line x1="502" y1="74" x2="528" y2="74" stroke="#60a5fa" stroke-width="3" stroke-linecap="round" />
+<text x="534" y="78" fill="#e9e6f8">噪声系数 √(1-ᾱₜ)</text>
+</g>
+</g>
+</svg>

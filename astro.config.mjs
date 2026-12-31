@@ -6,6 +6,7 @@ import expressiveCode from 'astro-expressive-code';
 import tailwindcss from '@tailwindcss/vite';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import { rehypeContent } from './src/lib/rehype-content.mjs';
 
 const prototypeDemo = process.env.PROTOTYPE_DEMO === '1';
 
@@ -34,7 +35,7 @@ export default defineConfig({
   markdown: {
     processor: unified({
       remarkPlugins: [remarkMath],
-      rehypePlugins: [rehypeKatex],
+      rehypePlugins: [rehypeKatex, rehypeContent],
     }),
   },
 });

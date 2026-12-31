@@ -1,96 +1,175 @@
 ---
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { CHANNELS, isChannelId } from '../../lib/channels';
+import TableOfContents from '../../components/article/TableOfContents.astro';
+import { CHANNELS } from '../../lib/channels';
+import { parsePostId } from '../../lib/content-rules';
 import { getPosts, postTransitionName, readingMinutes } from '../../lib/posts';
-import { channelHref } from '../../lib/url';
+import { buildToc } from '../../lib/toc';
+import { channelHref, withBase } from '../../lib/url';
 import 'katex/dist/katex.min.css';
 
 export async function getStaticPaths() {
   return (await getPosts()).map((entry) => {
-    if (!/^(algorithm|ml)\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.id)) {
+    const parsed = parsePostId(entry.id);
+    if (!parsed) {
       throw new Error(`Invalid post id: ${entry.id}`);
     }
-    const [channel, slug] = entry.id.split('/');
-    return { params: { channel, slug }, props: { entry } };
+    return { params: { channel: parsed.channel, slug: parsed.slug }, props: { entry } };
   });
 }
 
 const { entry } = Astro.props;
-const channelId = Astro.params.channel;
-if (!isChannelId(channelId)) {
-  throw new Error(`Invalid channel: ${channelId}`);
+const parsed = parsePostId(entry.id);
+if (!parsed) {
+  throw new Error(`Invalid post id: ${entry.id}`);
 }
-const channel = CHANNELS[channelId];
+const channel = CHANNELS[parsed.channel];
 const d = entry.data;
-const { Content } = await render(entry);
+const { Content, headings } = await render(entry);
+const toc = buildToc(headings);
+const showToc = toc.length >= 2;
 const minutes = readingMinutes(entry.body);
 const rating = d.rating !== undefined ? String(d.rating) : null;
+const coverSrc = d.cover
+  ? /^https?:\/\//.test(d.cover)
+    ? d.cover
+    : withBase(d.cover)
+  : null;
+const updated = d.updated && d.updated > d.published ? d.updated : null;
 ---
 
 <BaseLayout channel={channel.id} title={d.title} description={d.description}>
-  <article class="mx-auto max-w-[860px] px-5 pt-8 pb-20 sm:px-6 sm:pt-10">
+  <div class="read-progress" aria-hidden="true"><span data-read-progress></span></div>
+  <div class="mx-auto max-w-[1080px] px-5 pt-8 pb-20 sm:px-6 sm:pt-10">
     <a href={channelHref(channel.id)} data-back-link class="back-link">← 返回{channel.name}</a>
 
-    <header class="mt-6">
-      <p class="font-mono text-[11px] tracking-[0.22em] text-accent uppercase">
-        {channel.index} / {channel.english} · {d.kind}
-      </p>
-      <h1
-        transition:name={postTransitionName(entry.id)}
-        class="article-title mt-3 text-[28px] leading-[1.25] font-semibold tracking-tight sm:text-4xl"
-      >
-        {d.title}
-      </h1>
-      <p class="mt-4 text-base leading-8 text-muted sm:text-lg">{d.description}</p>
+    <div class:list={['article-layout', { 'has-toc': showToc }]} data-article>
+      <article class="article-main" data-pagefind-body>
+        <header class="mt-6">
+          <p class="font-mono text-[11px] tracking-[0.22em] text-accent uppercase">
+            {channel.index} / {channel.english} · {d.kind}
+          </p>
+          <h1
+            transition:name={postTransitionName(entry.id)}
+            class="article-title mt-3 text-[28px] leading-[1.25] font-semibold tracking-tight sm:text-4xl"
+          >
+            {d.title}
+          </h1>
+          <p class="mt-4 text-base leading-8 text-muted sm:text-lg">{d.description}</p>
 
-      <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
-        <time datetime={d.published}>{d.published}</time>
-        <span>约 {minutes} 分钟</span>
-        {
-          channel.id === 'algorithm' && (
-            <>
-              {d.platform && (
-                <span class="font-mono">
-                  {d.platform}
-                  {d.problemId ? ` ${d.problemId}` : ''}
+          <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+            <time datetime={d.published}>{d.published}</time>
+            {updated && <span>更新于 {updated}</span>}
+            <span>约 {minutes} 分钟</span>
+            {
+              d.series && (
+                <span>
+                  系列 · {d.series}
+                  {d.seriesOrder ? ` #${d.seriesOrder}` : ''}
                 </span>
-              )}
-              {rating && <span class="font-mono text-accent-2">rating {rating}</span>}
-              {d.timeComplexity && <span class="font-mono">T {d.timeComplexity}</span>}
-              {d.spaceComplexity && <span class="font-mono">S {d.spaceComplexity}</span>}
-            </>
-          )
-        }
+              )
+            }
+            {
+              channel.id === 'algorithm' && (
+                <>
+                  {d.platform && (
+                    <span class="font-mono">
+                      {d.platform}
+                      {d.problemId ? ` ${d.problemId}` : ''}
+                    </span>
+                  )}
+                  {rating && <span class="font-mono text-accent-2">rating {rating}</span>}
+                  {d.timeComplexity && <span class="font-mono">T {d.timeComplexity}</span>}
+                  {d.spaceComplexity && <span class="font-mono">S {d.spaceComplexity}</span>}
+                  {d.contest && (
+                    <span>
+                      {d.contest}
+                      {d.contestDate ? ` · ${d.contestDate}` : ''}
+                    </span>
+                  )}
+                  {d.problemUrl && (
+                    <a
+                      class="meta-link"
+                      href={d.problemUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      题目链接 ↗
+                    </a>
+                  )}
+                </>
+              )
+            }
+            {
+              channel.id === 'ml' && (
+                <>
+                  {d.direction && <span>{d.direction}</span>}
+                  {d.paperYear && <span class="font-mono">论文 {d.paperYear}</span>}
+                  {d.paperUrl && (
+                    <a
+                      class="meta-link"
+                      href={d.paperUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      论文链接 ↗
+                    </a>
+                  )}
+                  {d.repoUrl && (
+                    <a
+                      class="meta-link"
+                      href={d.repoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      代码仓库 ↗
+                    </a>
+                  )}
+                  {d.reproductionStatus && <span>复现 · {d.reproductionStatus}</span>}
+                  {d.environment && <span class="font-mono">{d.environment}</span>}
+                </>
+              )
+            }
+          </div>
+
+          <ul class="mt-4 flex flex-wrap gap-2" aria-label="标签">
+            {d.tags.map((tag) => <li class="article-tag">{tag}</li>)}
+          </ul>
+        </header>
+
         {
-          channel.id === 'ml' && (
-            <>
-              {d.direction && <span>{d.direction}</span>}
-              {d.paperYear && <span class="font-mono">论文 {d.paperYear}</span>}
-              {d.paperUrl && (
-                <a
-                  class="text-accent underline decoration-dotted underline-offset-4"
-                  href={d.paperUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  论文链接 ↗
-                </a>
-              )}
-            </>
+          coverSrc && (
+            <figure class="article-cover">
+              <img src={coverSrc} alt={d.coverAlt ?? ''} />
+            </figure>
           )
         }
-      </div>
 
-      <ul class="mt-4 flex flex-wrap gap-2" aria-label="标签">
-        {d.tags.map((tag) => <li class="article-tag">{tag}</li>)}
-      </ul>
-    </header>
+        {
+          showToc && (
+            <details class="toc-mobile">
+              <summary>目录</summary>
+              <TableOfContents items={toc} variant="inline" />
+            </details>
+          )
+        }
 
-    <div class="article-divider" aria-hidden="true"></div>
+        <div class="article-divider" aria-hidden="true"></div>
 
-    <div class="prose">
-      <Content />
+        <div class="prose">
+          <Content />
+        </div>
+      </article>
+
+      {
+        showToc && (
+          <aside class="toc-aside" aria-label="文章目录">
+            <p class="toc-heading">目录</p>
+            <TableOfContents items={toc} />
+          </aside>
+        )
+      }
     </div>
-  </article>
+  </div>
 </BaseLayout>

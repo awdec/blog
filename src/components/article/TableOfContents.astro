@@ -1,0 +1,33 @@
+---
+import type { TocItem } from '../../lib/toc';
+
+interface Props {
+  items: TocItem[];
+  variant?: 'aside' | 'inline';
+}
+
+const { items, variant = 'aside' } = Astro.props;
+---
+
+<ul class:list={['toc-list', `toc-list-${variant}`]}>
+  {
+    items.map((item) => (
+      <li class="toc-item">
+        <a href={`#${item.slug}`} data-toc-link={item.slug} class="toc-link">
+          {item.text}
+        </a>
+        {item.children.length > 0 && (
+          <ul class="toc-children">
+            {item.children.map((child) => (
+              <li>
+                <a href={`#${child.slug}`} data-toc-link={child.slug} class="toc-link toc-sub">
+                  {child.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </li>
+    ))
+  }
+</ul>

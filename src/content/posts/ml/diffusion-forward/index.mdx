@@ -1,0 +1,96 @@
+---
+title: "扩散模型的前向加噪过程：重参数化与闭式采样"
+description: "推导如何从原始样本直接采样任意时刻的带噪样本，并解释重参数化技巧在训练目标中的作用。"
+published: "2026-12-18"
+updated: "2026-12-20"
+tags: ["图像生成", "Diffusion", "生成模型"]
+draft: true
+prototype: true
+kind: "理论推导"
+direction: "生成模型"
+series: "扩散模型基础"
+seriesOrder: 1
+paperYear: 2020
+paperUrl: "https://arxiv.org/abs/2006.11239"
+---
+
+import NoiseScheduleDemo from '../../../../islands/NoiseScheduleDemo.tsx';
+
+## 问题与符号约定
+
+扩散模型的前向过程是一串逐步加噪的马尔可夫链：
+
+$$
+q(x_t \mid x_{t-1}) = \mathcal{N}\left(x_t;\ \sqrt{1-\beta_t}\,x_{t-1},\ \beta_t I\right)
+$$
+
+记 $\alpha_t = 1 - \beta_t$，$\bar{\alpha}_t = \prod_{i=1}^{t}\alpha_i$。我们希望直接写出 $q(x_t \mid x_0)$ 的闭式形式，而不必逐步采样。
+
+## 公式推导
+
+利用高斯分布的可加性，两个独立噪声的叠加仍服从高斯分布。对递推式展开并合并方差，可以得到：
+
+$$
+x_t = \sqrt{\bar{\alpha}_t}\,x_0 + \sqrt{1-\bar{\alpha}_t}\,\epsilon, \qquad \epsilon \sim \mathcal{N}(0, I)
+$$
+
+这意味着对任意时刻 $t$，训练时只需要一次采样就能得到带噪样本，并对噪声做出预测：
+
+$$
+\mathcal{L} = \mathbb{E}_{t, x_0, \epsilon}\left[\left\|\epsilon - \epsilon_\theta(x_t, t)\right\|^2\right]
+$$
+
+### 完整联合分布与逆向均值
+
+当需要写出整条马尔可夫链的联合分布时，式子会变长很多，在窄屏上应只在公式块内部横向滚动：
+
+$$
+p_\theta(x_{0:T}) = p(x_T)\prod_{t=1}^{T} p_\theta(x_{t-1}\mid x_t), \qquad p_\theta(x_{t-1}\mid x_t) = \mathcal{N}\!\left(x_{t-1};\ \mu_\theta(x_t,t),\ \Sigma_\theta(x_t,t)\right), \qquad \mu_\theta(x_t,t)=\frac{1}{\sqrt{\alpha_t}}\left(x_t-\frac{1-\alpha_t}{\sqrt{1-\bar{\alpha}_t}}\,\epsilon_\theta(x_t,t)\right)
+$$
+
+### 信号与噪声的权重
+
+下图按线性 $\beta$ 调度（$T = 1000$，$\beta_t \in [10^{-4}, 0.02]$）画出两项系数。$t = 500$ 时信号系数已经降到约 $0.279$，而噪声系数升到约 $0.960$。
+
+![图 1：线性 β 调度下信号系数 √ᾱₜ 与噪声系数 √(1-ᾱₜ) 随时间步 t 的变化。](./noise-schedule.svg)
+
+## 数值验证
+
+```python
+import numpy as np
+
+def q_sample(x0, t, betas):
+    alphas = 1.0 - betas
+    alpha_bar = np.cumprod(alphas)[t]
+    eps = np.random.randn(*x0.shape)
+    return np.sqrt(alpha_bar) * x0 + np.sqrt(1.0 - alpha_bar) * eps
+
+x0 = np.random.randn(2, 8)
+betas = np.linspace(1e-4, 0.02, 1000)
+xt = q_sample(x0, 500, betas)
+summary = {"signal": round(float(np.sqrt(np.cumprod(1 - betas)[500])), 4), "noise": round(float(np.sqrt(1 - np.cumprod(1 - betas)[500])), 4), "shape": xt.shape, "schedule": "linear", "steps": len(betas)}
+print(xt.shape, float(np.mean(xt)), summary)
+```
+
+下表列出几个关键时刻的系数，列数较多，用来验证宽表格只在自身容器内横向滚动：
+
+| 时间步 $t$ | $\bar{\alpha}_t$ | 信号系数 $\sqrt{\bar{\alpha}_t}$ | 噪声系数 $\sqrt{1-\bar{\alpha}_t}$ | 信噪比 $\bar{\alpha}_t/(1-\bar{\alpha}_t)$ | 噪声占比 | 所处阶段 | 备注 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 1.0000 | 1.0000 | 0.0000 | ∞ | 0.0% | 原始样本 | 无噪声 |
+| 100 | 0.8816 | 0.9389 | 0.3442 | 7.45 | 11.8% | 轻微扰动 | 结构清晰 |
+| 250 | 0.6692 | 0.8180 | 0.5752 | 2.02 | 33.1% | 结构保留 | 边缘模糊 |
+| 500 | 0.0778 | 0.2789 | 0.9603 | 0.084 | 92.2% | 噪声主导 | 仅剩轮廓 |
+| 750 | 0.0004 | 0.0195 | 0.9998 | 0.0004 | 99.96% | 近似高斯 | 几乎不可辨 |
+| 999 | 0.0000 | 0.0064 | 1.0000 | 0.00004 | 99.996% | 纯噪声 | 训练终点 |
+
+## 交互演示
+
+下面是一个按需水合的 React 演示组件：只有包含它的这篇文章会加载对应脚本，其余文章不会。拖动滑块即可查看任意时间步的两项系数。
+
+<NoiseScheduleDemo client:visible />
+
+## 结论与参考资料
+
+- 前向过程无需学习参数，闭式采样让训练可以随机挑选任意时间步。
+- 噪声预测目标等价于以 $\bar{\alpha}_t$ 加权的最小二乘问题。
+- 参考：Ho et al., *Denoising Diffusion Probabilistic Models*, 2020。

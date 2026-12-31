@@ -6,8 +6,11 @@ tags: ["图论", "最短路", "优先队列"]
 draft: true
 prototype: true
 kind: "算法专题"
+series: "图论"
+seriesOrder: 1
 platform: "Codeforces"
 problemId: "20C"
+problemUrl: "https://codeforces.com/problemset/problem/20/C"
 rating: 1900
 timeComplexity: "O((n + m) log n)"
 spaceComplexity: "O(n + m)"

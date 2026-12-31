@@ -1,24 +1,25 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import type { ChannelId } from './channels';
+import { beijingDate, isPostVisible, parsePostId, type ContentMode } from './content-rules';
 
 export type PostEntry = CollectionEntry<'posts'>;
 
-export function beijingToday(): string {
-  return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
+export const CONTENT_MODE: ContentMode = import.meta.env.DEV
+  ? 'dev'
+  : __PROTOTYPE_DEMO__
+    ? 'prototype'
+    : 'production';
 
-// Dev server and the explicit prototype build show test data; production builds never do.
-const showcaseMode = import.meta.env.DEV || __PROTOTYPE_DEMO__;
+export const SHOW_DEMO_BADGE = CONTENT_MODE !== 'production';
+
+export function beijingToday(): string {
+  return beijingDate();
+}
 
 export async function getPosts(): Promise<PostEntry[]> {
   const today = beijingToday();
   const entries = await getCollection('posts', ({ data }) =>
-    showcaseMode || (!data.draft && !data.prototype && data.published <= today)
+    isPostVisible(data, today, CONTENT_MODE)
   );
   return [...entries].sort(
     (a, b) => b.data.published.localeCompare(a.data.published) || a.id.localeCompare(b.id)
@@ -26,7 +27,7 @@ export async function getPosts(): Promise<PostEntry[]> {
 }
 
 export function postsByChannel(posts: PostEntry[], channel: ChannelId): PostEntry[] {
-  return posts.filter((post) => post.id.startsWith(`${channel}/`));
+  return posts.filter((post) => parsePostId(post.id)?.channel === channel);
 }
 
 export function postTransitionName(id: string): string {

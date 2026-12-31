@@ -1,6 +1,6 @@
 # awdec 技术博客开发计划
 
-版本 1.2 · 2026-12-31 · 状态：方案已选定，M0–M1 实施中
+版本 1.3 · 2026-12-31 · 状态：M0–M2 已完成，准备进入 M3
 
 > 本文件可单独迁移。本文件已放入博客仓库根目录，按 M0 → M4 推进；个人主页继续承担个人介绍、项目和竞赛经历展示，博客上线后仅需添加外链。
 
@@ -310,12 +310,23 @@ direction: "生成模型"
 
 ### M2 · 真实文章与阅读体验
 
-- [ ] 按 4.2 接入 glob 集合与两类模板，校验 ID 和发布条件，覆盖草稿、未来日期与北京时间跨日边界。
-- [ ] 打通 Markdown、MDX、公式、代码高亮与复制、图片、表格、标题锚点及响应式目录。
-- [ ] 建立一篇 C++ 图论测试文章和一篇含多行公式、Python、图片的机器学习测试文章，验证保存刷新。
-- [ ] 使用最小 MDX 交互组件验证按需加载，普通文章无需加载该演示组件。
+- [x] 按 4.2 接入 glob 集合与两类模板，校验 ID 和发布条件，覆盖草稿、未来日期与北京时间跨日边界。
+- [x] 打通 Markdown、MDX、公式、代码高亮与复制、图片、表格、标题锚点及响应式目录。
+- [x] 建立一篇 C++ 图论测试文章和一篇含多行公式、Python、图片的机器学习测试文章，验证保存刷新。
+- [x] 使用最小 MDX 交互组件验证按需加载，普通文章无需加载该演示组件。
 
 **验收**：新增一篇文章无需编辑路由或列表。超长公式、代码与表格不撑破手机页面。关闭 JavaScript 后仍能阅读正文和代码。测试文章不作为真实成果上线。
+
+**验证记录（2026-12-31）**：
+
+- 集合与规则：`src/content.config.ts` 在公共字段之外补齐 `updated`、`series`、`seriesOrder`、`cover`、`coverAlt`、`contestDate`、`environment` 等可选字段；负向测试中 `updated: "2026-12-32"` 与 `seriesOrder: 0` 被 schema 拒绝。纯函数 `src/lib/content-rules.ts` 负责 ID 解析（`parsePostId`）、北京时间当天（`beijingDate`）与三种模式的可见性（`isPostVisible`）；`npm run test:unit` 5/5 通过，覆盖合法与非法 ID、UTC 15:59:59 与 16:00:00 的北京时间跨日、到期当天可见，以及模式表（本地开发全部可见；原型演示 = 公开文章 + 原型测试数据，排除普通草稿与未来日期文章；生产 = 仅公开文章）。写作模板放在 `templates/algorithm.md` 与 `templates/ml.md`，位于 `src/content/posts` 之外，不参与构建。
+- 阅读体验：文章页使用 `render(entry)` 返回的 `headings` 生成 h2/h3 两级目录——≥1060px 为右侧粘性目录，窄屏为可收起的 `<details>` 目录；点击目录平滑定位并更新 URL 哈希，滚动时目录指示（`aria-current="location"`）与顶部阅读进度条同步更新。h2–h4 由自定义 rehype 插件 `src/lib/rehype-content.mjs` 生成稳定 ID 与 `#` 锚点链接。独立图片自动包成 `<figure>` 并从 alt/title 生成图注；JS 可用时追加「放大」按钮并以 `<dialog>` 展示放大预览（支持 Esc、遮罩和关闭按钮），关闭 JavaScript 时不渲染失效按钮。Expressive Code 复制按钮在列表→文章的 SPA 导航后仍可写入剪贴板（实测读到 `#include <bits/stdc++.h>`）。可选元数据（更新时间、系列、题目/论文/仓库链接、复现状态、环境、封面）只在存在时展示。
+- 测试内容：`algorithm/dijkstra-heap`（C++ 图论、公式、表格）与改为 MDX 的 `ml/diffusion-forward`（7 个章节、长公式、含超长行的 Python 代码、8 列宽表格、`noise-schedule.svg` 配图与 `NoiseScheduleDemo` 交互演示）；两篇仍为 `draft: true`、`prototype: true`。390px 下长公式、宽表格与长代码均在各自容器内横向滚动，整页无横向溢出。
+- 交互岛屿：`NoiseScheduleDemo` 使用 `client:visible`。首屏未滚动到演示区域时 `astro-island` 保留 `ssr`，性能资源中不含组件脚本；滚动进入视口后加载并水合，键盘 Home / 方向键可将 `t` 调到 0 / 1 并更新信号与噪声系数。算法文章与其他页面不含该岛屿，也不引用其脚本。
+- 关闭 JavaScript：在 390px、`javaScriptEnabled: false` 的浏览器上下文中，正文、KaTeX 公式（20 处）、Python 与 C++ 代码块、配图（720×400）及移动端目录仍可阅读；`prefers-reduced-motion` 下的降级路径保持原样。
+- 开发刷新：使用 `astro dev --ignore-lock` 启动独立实例，临时草稿探针文章可直接访问；修改 Markdown 标题保存后已打开页面自动刷新；测试结束自动删除探针且不影响本机已运行的 dev 服务器。
+- 自动化：`npm run check` 0 错误 0 警告 0 提示；`npm run test:unit` 5/5；`npm run test:e2e` 59/59。回归评审问题：返回列表改为在捕获阶段拦截并调用 `history.back()`，历史记录长度 4→4，随后浏览器后退回到首页而非刚读的文章；测试改为按原型文章路径定位，不再断言卡片总数；页脚模式标识仅在 dev（开发模式）与原型构建（原型演示）显示，生产页脚不再出现原型文案；`build:prototype` 不再包含普通草稿与未来日期文章。生产构建仍为 4 页，未检出原型/草稿文章、岛屿脚本或模式标识。
+- 已知未覆盖：GitHub Actions 远端执行、Firefox / WebKit、Lighthouse 与真实触摸设备，留待 M3–M4。
 
 ### M3 · 内容发现与导航闭环
 
