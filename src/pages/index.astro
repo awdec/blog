@@ -1,0 +1,135 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { CHANNEL_LIST } from '../lib/channels';
+import { getPosts } from '../lib/posts';
+import { channelHref, postHref } from '../lib/url';
+
+const posts = await getPosts();
+const recent = posts.slice(0, 4);
+const countByChannel = (id: string) => posts.filter((post) => post.id.startsWith(`${id}/`)).length;
+---
+
+<BaseLayout
+  channel="portal"
+  title="awdec 技术博客"
+  description="awdec 的中文技术博客：算法竞赛与机器学习两个独立频道。"
+>
+  <section class="mx-auto max-w-6xl px-5 pt-14 pb-10 sm:px-6 sm:pt-20">
+    <p class="reveal font-mono text-xs tracking-[0.28em] text-muted uppercase" style="--reveal-delay: 0ms">
+      awdec / tech notes
+    </p>
+    <h1
+      class="reveal mt-5 max-w-3xl text-4xl leading-[1.15] font-semibold tracking-tight sm:text-6xl"
+      style="--reveal-delay: 90ms"
+    >
+      把推导写清楚，<br class="hidden sm:block" />把代码读明白。
+    </h1>
+    <p class="reveal mt-6 max-w-2xl text-base leading-8 text-muted sm:text-lg" style="--reveal-delay: 180ms">
+      两个频道，两种工作台。算法竞赛是数字终端里的图与证明，机器学习是未来实验室中的曲线与梯度。
+    </p>
+  </section>
+
+  <section aria-label="频道入口" class="mx-auto grid max-w-6xl gap-4 px-5 pb-14 sm:px-6 md:grid-cols-2 md:gap-5">
+    {
+      CHANNEL_LIST.map((channel, i) => (
+        <a
+          href={channelHref(channel.id)}
+          class="channel-entry reveal"
+          data-channel={channel.id}
+          style={`--reveal-delay: ${280 + i * 110}ms`}
+        >
+          {channel.id === 'algorithm' ? (
+            <svg viewBox="0 0 120 84" class="entry-glyph" aria-hidden="true">
+              <g stroke="#52E5B0" stroke-opacity=".4" stroke-width="1" fill="none">
+                <path d="M60 12 L30 34 L60 12 L90 34 M30 34 L18 62 M30 34 L44 62 M90 34 L76 62 M90 34 L102 62 M44 62 L76 62 M60 12 L60 62" />
+              </g>
+              <g fill="#52E5B0">
+                <rect x="55.5" y="7.5" width="9" height="9" rx="1.5" />
+                <rect x="25.5" y="29.5" width="9" height="9" rx="1.5" />
+                <rect x="85.5" y="29.5" width="9" height="9" rx="1.5" />
+                <rect x="13.5" y="57.5" width="9" height="9" rx="1.5" />
+                <rect x="39.5" y="57.5" width="9" height="9" rx="1.5" />
+                <rect x="55.5" y="57.5" width="9" height="9" rx="1.5" />
+                <rect x="71.5" y="57.5" width="9" height="9" rx="1.5" />
+                <rect x="97.5" y="57.5" width="9" height="9" rx="1.5" />
+              </g>
+            </svg>
+          ) : (
+            <svg viewBox="0 0 120 84" class="entry-glyph" aria-hidden="true">
+              <defs>
+                <linearGradient id="entry-ml-grad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0" stop-color="#A78BFA" />
+                  <stop offset="1" stop-color="#60A5FA" />
+                </linearGradient>
+              </defs>
+              <g stroke="url(#entry-ml-grad)" stroke-opacity=".38" stroke-width=".8" fill="none">
+                {[18, 42, 66].map((y1) =>
+                  [18, 42, 66].map((y2) => <line x1="26" y1={y1} x2="60" y2={y2} />),
+                )}
+                {[18, 42, 66].map((y1) =>
+                  [18, 42, 66].map((y2) => <line x1="60" y1={y1} x2="94" y2={y2} />),
+                )}
+              </g>
+              <g fill="url(#entry-ml-grad)">
+                {[18, 42, 66].map((y) => (
+                  <circle cx="26" cy={y} r="4.5" />
+                ))}
+                {[18, 42, 66].map((y) => (
+                  <circle cx="60" cy={y} r="4.5" />
+                ))}
+                {[18, 42, 66].map((y) => (
+                  <circle cx="94" cy={y} r="4.5" />
+                ))}
+              </g>
+            </svg>
+          )}
+
+          <span class="pr-24 font-mono text-[11px] tracking-[0.22em] text-accent uppercase">
+            <span class="sm:hidden">CHANNEL {channel.index} / {channel.id === 'algorithm' ? 'ALGO' : 'ML'}</span>
+            <span class="hidden sm:inline">CHANNEL {channel.index} / {channel.english}</span>
+          </span>
+          <h2 class="entry-name pr-24 text-2xl font-semibold tracking-tight">{channel.name}</h2>
+          <p class="entry-desc pr-16 sm:pr-20">{channel.description}</p>
+          <span class="entry-foot">
+            <span>{channel.tagline}</span>
+            <span class="flex items-center gap-3">
+              <span class="font-mono">{String(countByChannel(channel.id)).padStart(2, '0')} 篇</span>
+              <span class="entry-go">进入频道 →</span>
+            </span>
+          </span>
+        </a>
+      ))
+    }
+  </section>
+
+  <section class="mx-auto max-w-6xl px-5 pb-20 sm:px-6" aria-labelledby="recent-heading">
+    <div class="flex items-baseline justify-between border-b border-line pb-4">
+      <h2 id="recent-heading" class="text-lg font-semibold tracking-tight">最近更新</h2>
+      <span class="font-mono text-xs text-muted">最新 {recent.length} 篇</span>
+    </div>
+    {
+      recent.length === 0 ? (
+        <p class="mt-6 text-sm leading-7 text-muted">还没有公开文章，频道页面暂时为空状态。</p>
+      ) : (
+        <ul class="divide-y divide-line">
+          {recent.map((post) => {
+            const channelId = post.id.split('/')[0];
+            return (
+              <li>
+                <a href={postHref(post.id)} class="recent-row group">
+                  <span class="recent-channel font-mono" data-channel={channelId}>
+                    {channelId === 'algorithm' ? 'ALG' : 'ML'}
+                  </span>
+                  <span class="recent-title">{post.data.title}</span>
+                  <time datetime={post.data.published} class="recent-date">
+                    {post.data.published}
+                  </time>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+  </section>
+</BaseLayout>

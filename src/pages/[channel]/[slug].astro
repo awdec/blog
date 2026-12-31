@@ -1,0 +1,96 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { CHANNELS, isChannelId } from '../../lib/channels';
+import { getPosts, postTransitionName, readingMinutes } from '../../lib/posts';
+import { channelHref } from '../../lib/url';
+import 'katex/dist/katex.min.css';
+
+export async function getStaticPaths() {
+  return (await getPosts()).map((entry) => {
+    if (!/^(algorithm|ml)\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.id)) {
+      throw new Error(`Invalid post id: ${entry.id}`);
+    }
+    const [channel, slug] = entry.id.split('/');
+    return { params: { channel, slug }, props: { entry } };
+  });
+}
+
+const { entry } = Astro.props;
+const channelId = Astro.params.channel;
+if (!isChannelId(channelId)) {
+  throw new Error(`Invalid channel: ${channelId}`);
+}
+const channel = CHANNELS[channelId];
+const d = entry.data;
+const { Content } = await render(entry);
+const minutes = readingMinutes(entry.body);
+const rating = d.rating !== undefined ? String(d.rating) : null;
+---
+
+<BaseLayout channel={channel.id} title={d.title} description={d.description}>
+  <article class="mx-auto max-w-[860px] px-5 pt-8 pb-20 sm:px-6 sm:pt-10">
+    <a href={channelHref(channel.id)} data-back-link class="back-link">← 返回{channel.name}</a>
+
+    <header class="mt-6">
+      <p class="font-mono text-[11px] tracking-[0.22em] text-accent uppercase">
+        {channel.index} / {channel.english} · {d.kind}
+      </p>
+      <h1
+        transition:name={postTransitionName(entry.id)}
+        class="article-title mt-3 text-[28px] leading-[1.25] font-semibold tracking-tight sm:text-4xl"
+      >
+        {d.title}
+      </h1>
+      <p class="mt-4 text-base leading-8 text-muted sm:text-lg">{d.description}</p>
+
+      <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+        <time datetime={d.published}>{d.published}</time>
+        <span>约 {minutes} 分钟</span>
+        {
+          channel.id === 'algorithm' && (
+            <>
+              {d.platform && (
+                <span class="font-mono">
+                  {d.platform}
+                  {d.problemId ? ` ${d.problemId}` : ''}
+                </span>
+              )}
+              {rating && <span class="font-mono text-accent-2">rating {rating}</span>}
+              {d.timeComplexity && <span class="font-mono">T {d.timeComplexity}</span>}
+              {d.spaceComplexity && <span class="font-mono">S {d.spaceComplexity}</span>}
+            </>
+          )
+        }
+        {
+          channel.id === 'ml' && (
+            <>
+              {d.direction && <span>{d.direction}</span>}
+              {d.paperYear && <span class="font-mono">论文 {d.paperYear}</span>}
+              {d.paperUrl && (
+                <a
+                  class="text-accent underline decoration-dotted underline-offset-4"
+                  href={d.paperUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  论文链接 ↗
+                </a>
+              )}
+            </>
+          )
+        }
+      </div>
+
+      <ul class="mt-4 flex flex-wrap gap-2" aria-label="标签">
+        {d.tags.map((tag) => <li class="article-tag">{tag}</li>)}
+      </ul>
+    </header>
+
+    <div class="article-divider" aria-hidden="true"></div>
+
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
+</BaseLayout>

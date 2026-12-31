@@ -1,0 +1,44 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { postHref } from '../../lib/url';
+import { postTransitionName } from '../../lib/posts';
+
+interface Props {
+  post: CollectionEntry<'posts'>;
+  index: number;
+}
+
+const { post, index } = Astro.props;
+const d = post.data;
+const rating = d.rating !== undefined ? String(d.rating) : null;
+---
+
+<a href={postHref(post.id)} data-post-link class="alg-card group block p-4 sm:p-5">
+  <div class="flex items-start gap-4">
+    <div class="alg-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</div>
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
+        <span class="text-accent">{d.kind}</span>
+        {d.platform && <span>{d.platform}{d.problemId ? ` ${d.problemId}` : ''}</span>}
+        {rating && <span class="text-accent-2">rating {rating}</span>}
+      </div>
+      <h3
+        transition:name={postTransitionName(post.id)}
+        class="alg-title mt-1.5 text-[17px] leading-snug font-semibold tracking-tight sm:text-lg"
+      >
+        {d.title}
+      </h3>
+      <p class="mt-1.5 line-clamp-2 text-sm leading-6 text-muted">{d.description}</p>
+      <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px]">
+        <ul class="flex flex-wrap gap-1.5" aria-label="标签">
+          {d.tags.map((tag) => <li class="alg-tag font-mono">{tag}</li>)}
+        </ul>
+        {d.timeComplexity && <span class="font-mono text-muted">T: {d.timeComplexity}</span>}
+      </div>
+    </div>
+    <div class="hidden shrink-0 flex-col items-end gap-1.5 font-mono text-[11px] text-muted sm:flex">
+      <time datetime={d.published}>{d.published.replaceAll('-', '.')}</time>
+      <span aria-hidden="true" class="text-accent transition-transform group-hover:translate-x-0.5">阅读 →</span>
+    </div>
+  </div>
+</a>

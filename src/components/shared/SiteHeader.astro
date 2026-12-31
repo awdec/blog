@@ -1,0 +1,44 @@
+---
+import { CHANNEL_LIST, type ChannelId } from '../../lib/channels';
+import { channelHref, EXTERNAL_LINKS, homeHref } from '../../lib/url';
+
+interface Props {
+  channel: 'portal' | ChannelId;
+}
+
+const { channel } = Astro.props;
+---
+
+<header class="site-header">
+  <div class="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6">
+    <a href={homeHref()} class="brand" aria-label="awdec 博客首页">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="font-mono text-[15px] font-semibold tracking-tight">awdec</span>
+    </a>
+    <nav aria-label="频道切换" class="flex items-center gap-1 sm:ml-4">
+      {
+        CHANNEL_LIST.map((item) => (
+          <a
+            href={channelHref(item.id)}
+            data-channel-link={item.id}
+            aria-current={channel === item.id ? 'page' : undefined}
+            class="channel-tab"
+          >
+            <span class="hidden sm:inline">{item.name}</span>
+            <span class="sm:hidden">{item.shortName}</span>
+          </a>
+        ))
+      }
+    </nav>
+    <a
+      href={EXTERNAL_LINKS.homepage}
+      class="home-link ml-auto"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <span class="hidden sm:inline">个人主页</span>
+      <span class="sm:hidden">主页</span>
+      <span aria-hidden="true">↗</span>
+    </a>
+  </div>
+</header>

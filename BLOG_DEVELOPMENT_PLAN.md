@@ -1,0 +1,355 @@
+# awdec 技术博客开发计划
+
+版本 1.2 · 2026-12-31 · 状态：方案已选定，M0–M1 实施中
+
+> 本文件可单独迁移。本文件已放入博客仓库根目录，按 M0 → M4 推进；个人主页继续承担个人介绍、项目和竞赛经历展示，博客上线后仅需添加外链。
+
+## 1. 项目目标与范围
+
+建设一个面向算法竞赛选手与机器学习学习者的中文技术博客。读者能在两个风格鲜明的频道中快速找到文章、阅读推导、复制代码并返回原来的浏览位置。作者日常只需编辑 Markdown，保存即可在本地预览。
+
+**已确定**：路线 A，Astro + React + Motion；一个博客、两个独立频道；视觉采用「数字终端 × 神经网络」。优先打磨频道切换、文章展开与长文阅读。
+
+**实施默认值**：独立仓库 `awdec/blog`，GitHub Pages 发布到 `https://awdec.github.io/blog/`，使用 npm 和 TypeScript。仓库名、路径、颜色与动画时长可在原型评审时调整。下文链接路径均相对于博客根目录。
+
+**首版范围**：门户、双频道列表、文章页、标签筛选、搜索、目录、分享链接、移动端和静态部署。首版暂缓登录、评论、数据库、在线判题、AI 检索、Three.js、第三频道和独立后台。保留 MDX 扩展点，不提前引入整套可视化依赖。
+
+## 2. 页面与用户路径
+
+| 路径 | 页面职责 | 核心交互 |
+| --- | --- | --- |
+| `/` | 门户，双频道入口、最近更新、个人主页外链 | 点击频道直接进入列表，最近更新可直达文章 |
+| `/algorithm/` | 算法竞赛，专题、题解、比赛复盘 | 按标签、题目来源和可用难度筛选 |
+| `/ml/` | 机器学习，理论、论文精读、实验复现 | 按研究方向、文章类型和论文年份筛选 |
+| `/algorithm/<slug>/`、`/ml/<slug>/` | 文章正文、元数据、目录、同频道前后篇 | 复制代码、跳转小节、返回列表 |
+| `/search/` | 全站搜索与结果页 | 支持切换全部、算法、机器学习，搜索词可分享 |
+| `/404.html` | 未找到页面 | 提供搜索、频道和博客首页入口 |
+
+- 顶部保持 awdec 标识、频道切换、搜索与个人主页入口。窄屏收起次要操作，保留当前频道标识。
+- 文章页切换频道时进入目标列表。浏览器后退应恢复原文位置。直接打开文章时，返回入口默认指向所属频道。
+- 筛选写入 URL 查询参数，标签采用多选交集，不同条件同时生效。零结果时保留条件并提供一键清空。前进、后退、刷新均可恢复筛选。
+- 文章按发布日期倒序，同日按 slug 稳定排序。文章少时隐藏没有有效选项的筛选器，不用虚构数量填满界面。
+
+## 3. 设计系统
+
+### 3.1 共享骨架与频道差异
+
+在页面根元素上设置 `data-channel="portal|algorithm|ml"`。根据当前路由在构建时输出主题属性，避免直达文章时先闪现其他频道。共用排版、间距、焦点、交互状态与阅读组件，频道分别定义颜色、字形、图案、卡片和动效。门户用中性深色底，让两种强调色只在各自入口出现。
+
+| 设计项 | Algorithm · 数字终端 | Machine Learning · 未来实验室 |
+| --- | --- | --- |
+| 背景 / 强调 / 辅助 | `#0A1014` / `#52E5B0` / `#FFB454` | `#0B0D19` / `#A78BFA` / `#60A5FA` |
+| 主视觉 | 稀疏坐标网格、树与图、清晰折线 | 分层神经网络、连续曲线、柔和蓝紫渐变 |
+| 列表 | 紧凑单列，题号、来源、难度便于纵向比较 | 宽松卡片，摘要及研究方向优先，论文信息次之 |
+| 卡片 | 6–10px 圆角，细边框，局部切角 | 14–20px 圆角，轻透面板，柔和边缘光 |
+| 字体 | 题号、复杂度和代码用 JetBrains Mono | 英文标题与元数据优先用 Inter |
+| 动作 | 节点依次激活、边线绘制、短促定位 | 连线渐显、曲线舒展、柔和位移 |
+
+两个频道的中文正文统一使用系统中文无衬线字体，按需提供思源黑体。优先保证公式、代码和长段落的对比度。正文建议 17–18px、行高 1.8、最大宽度约 760px。宽屏提供粘性目录，手机改为可收起的目录面板。代码、宽表格和公式各自横向滚动，整页不横向溢出。
+
+### 3.2 三个优先交互
+
+1. **频道切换**。复用一组 SVG 节点和两套预先计算的坐标。算法图先淡出旧边，再移动节点、渐变主题色，最后绘制神经网络分层连线。反向切换沿相反路径返回。仅在两个频道主视觉均可见时执行完整变换。
+2. **卡片展开**。通过文章唯一标识匹配列表标题与详情标题，标题移动到正文起始位置后显示元数据和正文。返回时优先恢复筛选和滚动位置。目标卡片不在视口内时使用淡入。
+3. **阅读与筛选**。目录指示条跟随当前章节，筛选后卡片就地重排。正文不使用持续粒子、扫描线、光标跟随或强制滚动。键盘和触摸用户能完成与鼠标相同的操作。
+
+| 场景 | 初始时长 | 实现与降级 |
+| --- | --- | --- |
+| 门户首次进入 | 500–800ms | 标题和两入口错峰出现，不加阻塞式开场 |
+| 频道切换 | 450–650ms | SVG + Motion，复杂编排经验证后才引入 GSAP |
+| 列表与详情 | 300–450ms | Astro View Transitions 共享标题，缺少匹配时普通跳转 |
+| 普通导航 / 筛选 | 220–320ms | 页面淡入或局部布局过渡 |
+| 悬停 / 复制反馈 | 150–220ms | CSS 或 Motion，不依赖悬停传递必要信息 |
+
+同一元素只由一个动画系统控制。快速连续点击以最后一次导航为准，卸载时清理监听器和动画。开启 `prefers-reduced-motion: reduce` 时关闭位移、形变及错峰等待。浏览器不支持转场时仍能通过普通链接完成访问。
+
+## 4. 技术与目录约定
+
+| 模块 | 方案 | 实施边界 |
+| --- | --- | --- |
+| 页面与构建 | Astro 静态输出、TypeScript | 文章、导航和基本列表输出 HTML，直接访问即可阅读 |
+| 内容 | Content Collections、Markdown、MDX | 常规文章使用 Markdown，交互演示才用 MDX |
+| 交互 | React Islands + Motion | 筛选、搜索面板、交互图按需加载，避免全站 React 根节点 |
+| 样式 | Tailwind CSS + CSS 自定义属性 | 共享布局与语义变量，频道样式单独维护 |
+| 导航 | Astro ClientRouter + View Transitions | 管理页面过渡、前进后退与组件生命周期 |
+| 公式与代码 | remark-math、rehype-katex、KaTeX、Expressive Code / Shiki | 构建时渲染公式，统一高亮入口，避免重复处理代码块 |
+| 搜索 | Pagefind | 生成静态页面后构建索引，仅索引已发布文章正文与必要元数据 |
+| 质量与部署 | Astro 检查、Playwright、GitHub Actions、GitHub Pages | 本地和 CI 使用相同构建命令，构建失败不发布 |
+
+以下为博客仓库的建议目录。
+
+| 路径 | 职责 |
+| --- | --- |
+| `src/content.config.ts` | 文章集合、字段校验及唯一性规则入口 |
+| `src/content/posts/{algorithm,ml}/` | 每篇文章独立目录，含 index.md 或 index.mdx 与配图 |
+| `src/pages/` | 门户、频道、文章动态路由、搜索和 404 |
+| `src/layouts/` | 公共页面骨架、频道布局、阅读布局 |
+| `src/components/{shared,algorithm,ml}/` | 共享组件、两套频道特色组件 |
+| `src/islands/` | React 动画、筛选、搜索与交互演示 |
+| `src/styles/` | 公共变量、频道主题、正文与减少动效样式 |
+| `src/lib/` | 路径拼接、文章筛选排序、搜索数据与动效参数 |
+| `tests/`、`.github/workflows/` | 测试及静态部署流水线 |
+
+### 4.1 版本基线与公式管线（M0）
+
+2026-12-31 在独立最小工程中验证，以下版本用于复现，升级时重新检查依赖约束。使用 Node.js 24.22.1、npm 11.19.1，提交 `package-lock.json`，CI 执行 `npm ci`。
+
+- Astro 7.5.5、`@astrojs/react` 7.1.11、`@astrojs/mdx` 8.2.1、`@astrojs/markdown-remark` 7.4.0。
+- `@astrojs/check` 0.9.12 的 TypeScript peer 范围为 `^5.0.0 || ^6.0.0`。项目执行 `npm install -D -E @astrojs/check@0.9.12 typescript@6.0.3`。6.0.3 是本项目选定的兼容版本。升级到 TypeScript 7 前先用 `npm view @astrojs/check peerDependencies` 复核，禁止用忽略 peer 冲突的方式通过 CI。
+- 新增依赖 `remark-math` 6.0.0、`rehype-katex` 7.0.1、`katex` 0.16.47。Astro 7 默认的 Sätteri 不直接运行这些 unified 插件。显式安装并配置 `@astrojs/markdown-remark`，避开已弃用的顶层 `markdown.remarkPlugins` 和 `markdown.rehypePlugins`。
+- `tailwindcss` 与 `@tailwindcss/vite` 均用 4.3.5。在 `src/styles/global.css` 写入 `@import "tailwindcss";`，由布局引用。不安装 `@astrojs/tailwind`。KaTeX 样式在文章布局单独引入。
+
+`astro.config.mjs` 最小配置如下。Expressive Code 0.44.4 已与 unified 公式管线同时验证：集成顺序固定为 `[expressiveCode(), react(), mdx()]`，代码块由 Expressive Code 统一接管，不重复高亮。
+
+```js
+import { defineConfig } from 'astro/config';
+import { unified } from '@astrojs/markdown-remark';
+import mdx from '@astrojs/mdx';
+import react from '@astrojs/react';
+import tailwindcss from '@tailwindcss/vite';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+
+export default defineConfig({
+  site: 'https://awdec.github.io',
+  base: '/blog',
+  output: 'static',
+  integrations: [react(), mdx()],
+  vite: { plugins: [tailwindcss()] },
+  markdown: {
+    processor: unified({
+      remarkPlugins: [remarkMath],
+      rehypePlugins: [rehypeKatex],
+    }),
+  },
+});
+```
+
+### 4.2 集合、发布过滤与文章路由（M2）
+
+`src/content.config.ts` 使用以下公共字段。`z.looseObject` 放行频道附加字段；M1 已为原型卡片需要的可选展示字段（`platform`、`problemId`、`rating`、`timeComplexity`、`spaceComplexity`、`direction`、`paperYear`、`paperUrl` 等）补上可选类型，其余字段在 M2 继续补齐。`prototype` 用于标记演示数据。禁止 frontmatter 自定义 `slug`，避免覆盖目录生成的 ID。
+
+```ts
+import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { z } from 'astro/zod';
+
+const posts = defineCollection({
+  loader: glob({ base: './src/content/posts', pattern: '**/*.{md,mdx}' }),
+  schema: z.looseObject({
+    title: z.string().min(1),
+    description: z.string().min(1),
+    published: z.iso.date(),
+    tags: z.array(z.string().min(1)).min(1),
+    draft: z.boolean(),
+    kind: z.string().min(1),
+    slug: z.never().optional(),
+    prototype: z.boolean().default(false),
+  }),
+});
+
+export const collections = { posts };
+```
+
+`src/lib/posts.ts` 统一控制可见性。日期按北京时间取当天，与严格校验的 YYYY-MM-DD 字符串比较。开发服务器展示草稿与未来文章；`__PROTOTYPE_DEMO__` 仅在 `npm run build:prototype`（设置 `PROTOTYPE_DEMO=1`，由 `astro.config.mjs` 注入）为真，供本地演示原型数据；生产构建 `npm run build` 不含草稿、未来日期与 `prototype: true` 的文章。详情页、列表、前后篇、RSS、站点地图和任何客户端数据均从该入口取数，并按发布日期倒序、ID 升序稳定排序。生产构建时禁止先生成隐藏文章再从搜索结果中移除。
+
+```ts
+import { getCollection } from 'astro:content';
+
+const showcaseMode = import.meta.env.DEV || __PROTOTYPE_DEMO__;
+
+export async function getPosts() {
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+  const entries = await getCollection('posts', ({ data }) =>
+    showcaseMode || (!data.draft && !data.prototype && data.published <= today)
+  );
+  return [...entries].sort(
+    (a, b) => b.data.published.localeCompare(a.data.published) || a.id.localeCompare(b.id)
+  );
+}
+```
+
+`src/pages/[channel]/[slug].astro` 的最小示例将布局内联，后续提取公共布局时保留完整 HTML、语言和索引范围。`algorithm/dijkstra-heap/index.md` 在本配置下生成 `entry.id = "algorithm/dijkstra-heap"`。频道和路由参数从这个 ID 拆出，使用 `render(entry)`，不要访问 `entry.slug` 或调用 `entry.render()`。同一目录只保留一个入口文件，CI 检查重复 ID。
+
+```astro
+---
+import { render } from 'astro:content';
+import { getPosts } from '../../lib/posts';
+import '../../styles/global.css';
+import 'katex/dist/katex.min.css';
+
+export async function getStaticPaths() {
+  return (await getPosts()).map(entry => {
+    if (!/^(algorithm|ml)\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.id)) {
+      throw new Error(`Invalid post id: ${entry.id}`);
+    }
+    const [channel, slug] = entry.id.split('/');
+    return { params: { channel, slug }, props: { entry } };
+  });
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+---
+<html lang="zh-CN" data-channel={Astro.params.channel}>
+  <head><meta charset="utf-8" /><title>{entry.data.title}</title></head>
+  <body>
+    <article data-pagefind-body>
+      <h1 class="text-3xl">{entry.data.title}</h1>
+      <Content />
+    </article>
+  </body>
+</html>
+```
+
+### 4.3 搜索收录与部署（M3–M4）
+
+1. **先生成公开页面，再建索引。** M0 使用 `astro build`。M3 安装 `pagefind@1.6.0`，有公开文章时将 `npm run build` 对应命令设为 `astro build && pagefind --site dist`。搜索模块从博客基路径下加载 `/blog/pagefind/pagefind.js`。验证搜索结果的链接只包含一次 `/blog/`。
+2. **限定索引范围。** 文章与搜索页均采用 `<html lang="zh-CN">`。Pagefind 默认跳过缺少外层 `<html>` 的片段，缺少 `lang` 时可能识别为 `unknown`。仅给文章标题和正文的外层加 `data-pagefind-body`，全站一旦出现该标记，未标记的页面不收录。导航、目录和推荐链接放在标记外。实现频道搜索时另加频道过滤元数据。
+3. **处理零文章。** 如果全站没有任何正文标记，Pagefind 默认可能改为收录普通页面。上线前将索引步骤封装为脚本，检查本次干净构建的文章页数量。零篇时跳过建索引、确保无旧索引并显示空状态；有公开文章却缺少正文标记时让构建失败。
+4. **只选择一条部署路径。** 默认采用下表的手动流程，方便在上传前验证生成页和索引。两个流程都使用独立的部署任务，依赖构建成功，设置环境 `github-pages`，授予 `contents: read`、`pages: write`、`id-token: write` 所需权限。PR 只检查，主分支才发布。原型阶段已落地的 `.github/workflows/deploy.yml` 以仓库变量 `PUBLISH_ENABLED=true` 为前提，未设置时只有 `ci.yml` 运行检查与生产构建，不会对外发布；`npm run build` 的生产产物不包含任何原型数据。
+
+| 路径 | 构建任务（按顺序） | 部署任务 |
+| --- | --- | --- |
+| 手动编排（默认） | `actions/checkout@v7` → `actions/setup-node@v7`（Node 24）→ `actions/configure-pages@v6` → `npm ci` → `npm run check` → `npm run build` → 验证产物 → `actions/upload-pages-artifact@v5`（path 为 `./dist`） | `actions/deploy-pages@v5` |
+| Astro 官方封装（备选） | `actions/checkout@v7` → `withastro/action@v6`（`build-cmd: npm run check && npm run build`，已包含安装、构建与上传） | `actions/deploy-pages@v5` |
+
+**回归样例**：准备公开 MD、公开 MDX、草稿、未来日期文章各一篇和一个未标记的首页。最小工程实测 `astro check` 为 0 错误、0 警告、0 提示。构建得到首页及两篇公开文章，两种格式均生成 KaTeX 行内和块级公式，CSS 包含 Tailwind 工具类和 KaTeX 样式。Pagefind 收录 2 页，语言为 zh-cn。此结果仅覆盖本节最小示例。实际博客的零文章分支、浏览器搜索、频道过滤和 GitHub Actions 发布仍需在对应阶段验收。
+
+**验证补充（2026-12-31）**：
+
+- 搜索验收词「最短路」「Diffusion」来自 frontmatter 标签，而 Pagefind 只索引 `data-pagefind-body` 内的可见文本。文章页必须把摘要与标签渲染在标记区域内（如 4.2 示例的 `<p>`、标签列表），否则仅标题与正文会被收录，标签词零结果。实测补上后四个验收词全部命中且仅返回 `/blog/...` 链接一次。
+- Pagefind CLI 没有 `--base-url` 参数。子路径结果前缀由浏览器端 API 设置：搜索模块加载 `/blog/pagefind/pagefind.js` 后调用 `pagefind.options({ baseUrl: '/blog/' })`（Component UI 对应 `base-url` 属性），再执行 `search()`。实测结果为 `/blog/algorithm/dijkstra-heap/`、`/blog/ml/diffusion-forward/`。
+- 零文章分支若继续执行 Pagefind，未检出正文标记会退化为收录全部页面（实测首页也被收录），因此 4.3 的封装脚本必须保留。本地演示可用独立的原型数据开关（仅 `npm run build:prototype` 生效，生产构建与部署走 `npm run build`），原型文章同时标记 `draft: true` 与 `prototype: true`。
+
+## 5. 写作与内容模型
+
+公共必填字段为标题、摘要、发布日期、标签和草稿状态。频道和 slug 取自文件目录，避免改标题导致链接变化。可选字段包括更新时间、封面、封面替代文本、系列与系列顺序。发布时间采用 YYYY-MM-DD，按北京时间判断是否发布。缺失的可选字段不展示占位符。
+
+### 算法示例
+
+`src/content/posts/algorithm/dijkstra-heap/index.md`
+
+```markdown
+---
+title: "Dijkstra 算法与堆优化"
+description: "从松弛操作出发，解释为什么可以跳过过期的堆元素。"
+published: "2026-12-31"
+tags: ["图论", "最短路"]
+draft: true
+kind: "算法专题"
+timeComplexity: "O((n + m) log n)"
+spaceComplexity: "O(n + m)"
+---
+
+## 问题与条件
+## 思路与正确性证明
+## C++ 实现
+## 复杂度与易错点
+```
+
+题解可增加 `platform`、`problemId`、`problemUrl`、`rating`。仅在同一平台或同一量表内比较难度。比赛复盘可增加比赛名称与日期。
+
+### 机器学习示例
+
+`src/content/posts/ml/diffusion-forward/index.md`
+
+```markdown
+---
+title: "扩散模型的前向加噪过程"
+description: "推导如何从原始样本直接采样任意时刻的带噪样本。"
+published: "2026-12-31"
+tags: ["图像生成", "Diffusion"]
+draft: true
+kind: "理论推导"
+direction: "生成模型"
+---
+
+## 问题与符号约定
+## 公式推导
+## 数值验证
+## 结论与参考资料
+```
+
+论文精读可增加 `paperUrl`、`paperYear`、`repoUrl`。实验复现可增加 `reproductionStatus` 和环境信息。论文年份与博客发表年份分别存储。
+
+### 写作流程
+
+1. 复制对应模板到新的英文短横线目录，图片放在文章旁，以相对路径引用。
+2. 在新仓库运行 `npm run dev`，本地显示带标识的草稿。修改 Markdown 并保存后自动刷新预览。
+3. 检查公式、代码、图片、手机排版和来源链接。确认后设置 `draft: false`。
+4. 运行 `npm run check`、`npm run build` 和 `npm run preview`，检查生产版搜索与直达链接。以上脚本在 M0–M3 落地。
+5. 发布构建统一排除草稿与未来日期内容，覆盖路由、列表、前后篇、搜索、RSS 与站点地图。未来日期文章到期后需要重新构建。公开仓库中的草稿源码仍然可见，私密内容勿提交。
+
+## 6. 分阶段开发与验收
+
+按里程碑推进，优先验证最能影响设计选择的交互，再扩展功能。每阶段完成后在本文件中勾选并记录验证结果。
+
+### M0 · 独立工程与部署基线
+
+- [x] 在新仓库初始化 Astro 静态项目，按 4.1 配置 Astro 7、TypeScript 6.0.3、React、Tailwind v4 和 unified，记录 Node 版本并提交锁文件。
+- [x] 设置 site 为 `https://awdec.github.io`、base 为 `/blog`，所有站内路径经公共函数处理，外链与锚点保持原样。
+- [x] 建立门户、两频道、最小文章页与 404，配置开发、检查、构建、预览脚本。
+- [x] 配置 CI 验证与 Pages 发布流程，先在本地以真实子路径预览。
+
+**验收**：干净环境执行 `npm ci` 后可检查、构建和预览。直达或刷新 `/blog/ml/` 等嵌套路由无资源丢失。个人主页仓库无需参与构建。
+
+**验证记录（2026-12-31）**：仓库根目录已初始化工程，`.node-version` 固定 Node 24.22.1 并生成 `package-lock.json`；`src/lib/url.ts` 的 `withBase()` 统一拼接 `/blog/`，外链、`mailto:`、锚点原样返回。`npm run check` 为 0 错误 0 警告 0 提示；生产构建输出 `index.html`、`algorithm/`、`ml/`、`404.html` 共 4 页；`astro preview` 下 `/blog/`、`/blog/algorithm/`、`/blog/ml/` 与 `/blog/_astro/*` 均 200，未知路径 404，favicon 位于 `public/favicon.svg`。`ci.yml` 运行检查与生产构建；`deploy.yml` 采用手动编排并以 `PUBLISH_ENABLED=true` 为前提，尚未在远端实跑；干净环境的 `npm ci` 待在首次 CI 中确认（锁定文件已生成）。
+
+### M1 · 双频道可交互原型（首个评审点）
+
+- [x] 用临时测试数据制作门户、两个频道列表、各一篇文章详情，覆盖长中文标题、标签换行和缺少封面。
+- [x] 完成共享导航、主题变量、两套卡片与 SVG 主视觉。演示图节点与神经网络的双向变换。
+- [x] 完成文章标题共享过渡、后退恢复、减少动态效果和移动端替代方案。
+- [x] 录制或现场演示「门户 → 算法列表 → 文章 → 返回 → 机器学习 → 算法」全流程。
+
+**验收**：在 390px 和 1440px 两种宽度下审阅。去掉颜色后仍能从图形和布局分辨频道。连续切换 10 次无残影、空白、主题错配或重复响应。确认风格和节奏后再批量开发页面。
+
+**验证记录（2026-12-31）**：测试数据为 `algorithm/`（dijkstra-heap、lazy-segment-tree）与 `ml/`（diffusion-forward、attention-scaling）共 4 篇，均标记 `draft: true`、`prototype: true`，均无封面字段，用于验证缺省状态；长中文标题与多标签换行已在 390px / 1440px 下确认。`npm run test:e2e`（`build:prototype` 构建 + Playwright + 本机 Edge 无头）26 项全部通过：门户入口与最近更新、算法/ML 卡片独立样式、切换动画 620ms 期间不提前跳转、快速连点以最后一次为准、动画中途点回原频道取消跳转、连续切换 10 次无状态错配、列表与详情标题 `transition:name` 一致、返回列表滚动位置 541→541 恢复、直达文章返回入口指向 `/blog/ml/`、390px 六类页面无横向溢出、`prefers-reduced-motion` 下直接跳转且入场动画关闭、404 可达、无未捕获页面错误；`astro check` 仍为 0 问题。已知未覆盖：GitHub Actions 远端运行、Firefox / WebKit、Lighthouse 与真实触摸设备；主视觉完整变换仅在算法与机器学习列表页之间触发，门户与文章页的频道切换按普通导航降级。
+
+### M2 · 真实文章与阅读体验
+
+- [ ] 按 4.2 接入 glob 集合与两类模板，校验 ID 和发布条件，覆盖草稿、未来日期与北京时间跨日边界。
+- [ ] 打通 Markdown、MDX、公式、代码高亮与复制、图片、表格、标题锚点及响应式目录。
+- [ ] 建立一篇 C++ 图论测试文章和一篇含多行公式、Python、图片的机器学习测试文章，验证保存刷新。
+- [ ] 使用最小 MDX 交互组件验证按需加载，普通文章无需加载该演示组件。
+
+**验收**：新增一篇文章无需编辑路由或列表。超长公式、代码与表格不撑破手机页面。关闭 JavaScript 后仍能阅读正文和代码。测试文章不作为真实成果上线。
+
+### M3 · 内容发现与导航闭环
+
+- [ ] 实现频道筛选、URL 同步、空状态、清空条件、前后篇与滚动恢复。
+- [ ] 按 4.3 在生产构建末尾生成 Pagefind 索引，验证空库、公开页数量、中文关键词、英文缩写和频道过滤。
+- [ ] 实现搜索快捷键 Ctrl/Cmd + K、Esc 关闭、焦点返回、独立搜索结果页面。
+- [ ] 生成页面标题、摘要、规范链接、RSS 与站点地图。
+
+**验收**：用测试内容搜索「最短路」「Dijkstra」「扩散」「Diffusion」均能找到对应文章。复制筛选链接到新标签页可复现结果。搜索索引中没有草稿、导航文案和重复结果。
+
+### M4 · 上线与回归
+
+- [ ] 在 360、390、768、1440px 下检查布局，覆盖 Chromium、Firefox、WebKit 和键盘操作。
+- [ ] 验证直接访问、刷新、浏览器前进后退、深层锚点、图片、字体、搜索索引和 404 在 `/blog/` 下均正常。
+- [ ] 用生产构建检测普通文章页，建议以移动端 Lighthouse 三次中位数 LCP ≤ 2.5s、CLS ≤ 0.1 为优化目标，记录设备与网络条件。
+- [ ] 移除公开演示数据，核对真实内容、外链和分享预览。未发布文章的频道显示明确空状态。
+- [ ] 按 4.3 选择单条 GitHub Pages 发布流程，主分支检查通过后发布静态产物，失败时可从上次正常提交重新部署。
+- [ ] 线上冒烟检查通过后，再单独在个人主页增加 Blog 外链。
+
+**首版完成条件**：两条频道浏览路径、独立写作发布流程、跨设备阅读与搜索均通过验证。记录线上地址、发布提交和已知问题。
+
+## 7. 首版之后
+
+根据已发表文章的实际需求选做。算法频道优先尝试可单步执行的 Dijkstra 演示，机器学习频道优先尝试可调时间步的加噪对比。图结构优先用 SVG，密集绘制再评估 Canvas；需要复杂坐标轴或图表时再引入 D3.js 或 ECharts。每个演示均提供静态图或文字说明。
+
+## 8. 第一次开发任务
+
+在博客项目根目录可直接使用以下任务说明。
+
+> 阅读 BLOG_DEVELOPMENT_PLAN.md，先检查当前仓库与已有文件，仅完成 M0 和 M1。提供可本地预览的双频道交互原型，优先打磨频道切换、文章展开与返回恢复。使用独立测试数据，保留公开发布前的隔离措施。完成后给出启动命令、预览路径、测试结果和需要评审的视觉选择。暂不修改个人主页或对外发布。
+
+## 9. 实施参考
+
+- [Astro 内容集合](https://docs.astro.build/en/guides/content-collections/) · [MDX](https://docs.astro.build/en/guides/integrations-guide/mdx/) · [页面转场](https://docs.astro.build/en/guides/view-transitions/)
+- [Astro 部署到 GitHub Pages](https://docs.astro.build/en/guides/deploy/github/) · [Motion for React](https://motion.dev/docs/react) · [Pagefind](https://pagefind.app/docs/) · [Expressive Code](https://expressive-code.com/)
+- [Astro 7 升级指南](https://docs.astro.build/en/guides/upgrade-to/v7/) · [Tailwind v4 接入 Astro](https://tailwindcss.com/docs/installation/framework-guides/astro) · [Pagefind 索引规则](https://pagefind.app/docs/indexing/)
+- [Astro 官方构建 Action](https://github.com/withastro/action) · [配置 Pages](https://github.com/actions/configure-pages/releases) · [上传 Pages 产物](https://github.com/actions/upload-pages-artifact/releases) · [Node.js 环境](https://github.com/actions/setup-node/releases)

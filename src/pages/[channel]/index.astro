@@ -1,0 +1,72 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ChannelStage from '../../islands/ChannelStage';
+import AlgorithmCard from '../../components/algorithm/AlgorithmCard.astro';
+import MlCard from '../../components/ml/MlCard.astro';
+import { CHANNEL_LIST } from '../../lib/channels';
+import { getPosts, postsByChannel } from '../../lib/posts';
+import { homeHref } from '../../lib/url';
+
+export function getStaticPaths() {
+  return CHANNEL_LIST.map((channel) => ({
+    params: { channel: channel.id },
+    props: { channel },
+  }));
+}
+
+const { channel } = Astro.props;
+const posts = postsByChannel(await getPosts(), channel.id);
+---
+
+<BaseLayout channel={channel.id} title={channel.name} description={channel.description}>
+  <section class="mx-auto max-w-6xl px-5 pt-10 pb-8 sm:px-6 sm:pt-14">
+    <div class="stage-panel reveal" data-channel-stage data-channel={channel.id}>
+      <div class="stage-copy">
+        <p class="font-mono text-[11px] tracking-[0.24em] text-accent uppercase">
+          CHANNEL {channel.index} · {channel.layout}
+        </p>
+        <h1 class="stage-title mt-3">{channel.name}</h1>
+        <p class="stage-tagline">{channel.tagline}</p>
+        <p class="stage-desc">{channel.description}</p>
+      </div>
+      <div class="stage-visual">
+        <ChannelStage channel={channel.id} client:load />
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-5 pb-20 sm:px-6" aria-label={`${channel.name}文章列表`}>
+    <div class="flex items-baseline justify-between border-b border-line pb-4">
+      <h2 class="text-lg font-semibold tracking-tight">
+        {channel.id === 'algorithm' ? '专题与题解' : '论文与推导'}
+      </h2>
+      <span class="font-mono text-xs text-muted">{String(posts.length).padStart(2, '0')} 篇</span>
+    </div>
+
+    {
+      posts.length === 0 ? (
+        <div class="empty-state">
+          <p>这个频道还没有公开文章。</p>
+          <p class="mt-1">
+            <a href={homeHref()} class="text-accent underline decoration-dotted underline-offset-4">
+              返回首页
+            </a>
+            查看其他频道。
+          </p>
+        </div>
+      ) : channel.id === 'algorithm' ? (
+        <div class="mt-5 flex flex-col gap-3">
+          {posts.map((post, index) => (
+            <AlgorithmCard post={post} index={index} />
+          ))}
+        </div>
+      ) : (
+        <div class="mt-5 flex flex-col gap-4 md:gap-5">
+          {posts.map((post) => (
+            <MlCard post={post} />
+          ))}
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>

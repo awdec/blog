@@ -1,0 +1,19 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { channelHref, homeHref } from '../lib/url';
+---
+
+<BaseLayout channel="portal" title="页面未找到">
+  <section class="mx-auto flex max-w-3xl flex-col items-start px-5 py-24 sm:px-6">
+    <p class="font-mono text-xs tracking-[0.24em] text-muted uppercase">404 / not found</p>
+    <h1 class="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">这个坐标上没有节点。</h1>
+    <p class="mt-4 max-w-xl leading-8 text-muted">
+      链接可能已经移动，或者文章还没有公开。可以回到首页，或直接进入频道。
+    </p>
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a href={homeHref()} class="btn-primary">回到首页</a>
+      <a href={channelHref('algorithm')} class="btn-ghost">算法竞赛</a>
+      <a href={channelHref('ml')} class="btn-ghost">机器学习</a>
+    </div>
+  </section>
+</BaseLayout>
