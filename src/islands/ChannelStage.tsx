@@ -163,14 +163,6 @@ export default function ChannelStage({ channel }: Props) {
             <stop offset="0%" stopColor={ML_COLOR} />
             <stop offset="100%" stopColor={ML_COLOR_2} />
           </linearGradient>
-          <radialGradient id="ml-glow-violet" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={ML_COLOR} style={{ stopOpacity: 'var(--stage-glow-a)' }} />
-            <stop offset="100%" stopColor={ML_COLOR} stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="ml-glow-blue" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={ML_COLOR_2} style={{ stopOpacity: 'var(--stage-glow-b)' }} />
-            <stop offset="100%" stopColor={ML_COLOR_2} stopOpacity="0" />
-          </radialGradient>
         </defs>
 
         <motion.g
@@ -197,8 +189,6 @@ export default function ChannelStage({ channel }: Props) {
           animate={{ opacity: isML ? 1 : 0 }}
           transition={{ duration: isML ? 0.3 : 0.16, delay: isML ? 0.14 : 0 }}
         >
-          <circle cx={105} cy={80} r={84} fill="url(#ml-glow-violet)" />
-          <circle cx={312} cy={128} r={84} fill="url(#ml-glow-blue)" />
           <path d="M 18 172 C 120 120, 250 190, 402 118" fill="none" stroke={ML_COLOR} strokeOpacity={0.25} strokeWidth={1} strokeDasharray="3 5" />
           <path d="M 18 58 C 130 96, 250 24, 402 62" fill="none" stroke={ML_COLOR_2} strokeOpacity={0.22} strokeWidth={1} strokeDasharray="3 5" />
         </motion.g>

@@ -6,7 +6,6 @@ import { channelHref, postHref } from '../lib/url';
 
 const posts = await getPosts();
 const recent = posts.slice(0, 4);
-const countByChannel = (id: string) => posts.filter((post) => post.id.startsWith(`${id}/`)).length;
 ---
 
 <BaseLayout
@@ -90,13 +89,6 @@ const countByChannel = (id: string) => posts.filter((post) => post.id.startsWith
           </span>
           <h2 class="entry-name pr-24 text-2xl font-semibold tracking-tight">{channel.name}</h2>
           <p class="entry-desc pr-16 sm:pr-20">{channel.description}</p>
-          <span class="entry-foot">
-            <span>{channel.tagline}</span>
-            <span class="flex items-center gap-3">
-              <span class="font-mono">{String(countByChannel(channel.id)).padStart(2, '0')} 篇</span>
-              <span class="entry-go">进入频道 →</span>
-            </span>
-          </span>
         </a>
       ))
     }
