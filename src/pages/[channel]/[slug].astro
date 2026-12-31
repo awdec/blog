@@ -43,7 +43,7 @@ const coverSrc = d.cover
 const updated = d.updated && d.updated > d.published ? d.updated : null;
 ---
 
-<BaseLayout channel={channel.id} title={d.title} description={d.description} type="article">
+<BaseLayout channel={channel.id} title={d.title} description={d.description} type="article" image={coverSrc ?? undefined} imageAlt={d.coverAlt}>
   <div class="read-progress" aria-hidden="true"><span data-read-progress></span></div>
   <div class="mx-auto max-w-[1080px] px-5 pt-8 pb-20 sm:px-6 sm:pt-10">
     <a href={channelHref(channel.id)} data-back-link class="back-link">← 返回{channel.name}</a>

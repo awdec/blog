@@ -22,6 +22,7 @@ npm run test:unit        # 可见性规则单元测试（ID、北京时间跨日
 npm run check:dist       # 生产产物检查（处理 BOM/YAML；页脚标识元素、路由、内容哈希与来源映射强制校验，隐藏文本仅警告）
 npm run test:e2e         # 原型构建 + Playwright 端到端测试（含 dev 保存刷新检查）
 npm run test:compat      # 原型构建 + 跨浏览器回归（Chromium/Firefox/WebKit × 360/390/768/1440 布局与键盘）
+node scripts/generate-og.mjs  # 重新生成 public/og/ 下三张 1200×630 默认分享图（需本机 Chrome 或 Edge）
 npm test                 # test:unit + test:e2e
 ```
 
@@ -32,7 +33,7 @@ npm test                 # test:unit + test:e2e
 - 算法频道可选标签、来源和难度，机器学习频道可选方向、类型和论文年份。多个条件取交集，复制当前 URL 可分享筛选结果。文章末尾提供同频道的较早和较新文章。
 - 点击导航栏搜索或按 Ctrl/Cmd + K 打开搜索框，Esc 关闭。按 Enter 进入 `/blog/search/?q=最短路`，可选 `channel=algorithm` 或 `channel=ml`。
 - `npm run dev` 使用本地内容的简单文本匹配，包含草稿。验证 Pagefind 分词和排序请用 `npm run build:prototype` 或 `npm run build` 后运行 `npm run preview`。只有构建出的文章会加入索引。没有文章时跳过索引。
-- 订阅地址为 `/blog/rss.xml`，站点地图为 `/blog/sitemap.xml`。页面均输出 canonical、Open Graph 与 Twitter 分享预览元信息（文章页 `og:type=article`）。部署前使用 `npm run build` 和 `npm run check:dist`，避免上传演示产物。
+- 订阅地址为 `/blog/rss.xml`，站点地图为 `/blog/sitemap.xml`。页面均输出 canonical、Open Graph 与 Twitter 分享预览元信息（文章页 `og:type=article`，`twitter:card=summary_large_image`）。分享图统一为绝对 URL：首页、算法频道、机器学习频道分别使用 `public/og/default.png`、`algorithm.png`、`ml.png`；文章有 `cover` 时使用封面图片，否则回退所属频道默认图。部署前使用 `npm run build` 和 `npm run check:dist`，避免上传演示产物。
 
 ## 内容可见性
 
@@ -47,13 +48,13 @@ npm test                 # test:unit + test:e2e
 - 发布时间按北京时间（`Asia/Shanghai`）当天判断：`published` 等于当天即可见。`draft: true` 的普通文章不会进入原型构建与生产构建；`prototype: true` 的文章只用于本地演示，永远不会进入生产构建。
 - 可见性过滤发生在内容加载器写入 store 之前（`src/content.config.ts`）：隐藏文章的页面、MDX 模块、相对路径图片与组件脚本都不会进入构建图；即使先运行 `build:prototype` 再运行 `build`，产物中也不会残留原型资源。
 - `src/content/posts/` 下当前 4 篇文章均为原型测试数据（`draft: true` + `prototype: true`），生产构建只生成门户、两个频道空列表、搜索和 404 共 5 个 HTML 页面，另生成 RSS 和站点地图。
-- 发布工作流 `.github/workflows/deploy.yml` 额外以仓库变量 `PUBLISH_ENABLED=true` 为前提，默认不会发布到 GitHub Pages；`ci.yml` 依次执行类型检查、单元测试、生产构建与 `check:dist` 产物检查。需要从上次正常提交重新部署时，手动触发 Deploy to GitHub Pages 并在 `ref` 输入提交 SHA、分支或标签。
+- 发布工作流 `.github/workflows/deploy.yml` 额外以仓库变量 `PUBLISH_ENABLED=true` 为前提，默认不会发布到 GitHub Pages；`ci.yml` 依次执行类型检查、单元测试、生产构建与 `check:dist` 产物检查。自动部署固定检出触发工作流提交的 SHA（`inputs.ref || github.sha`），`pages: write` 与 `id-token: write` 仅授予 `deploy` 任务（`build` 仅有 `contents: read` + `pages: read`）；需要从上次正常提交重新部署时，手动触发 Deploy to GitHub Pages 并在 `ref` 输入提交 SHA、分支或标签。
 
 ## 发布前检查
 
 1. 停止本机其他预览进程，依次运行 `npm run check`、`npm run test:unit`、`npm run test:e2e`、`npm run test:compat`。
 2. 运行 `npm run build` 与 `npm run check:dist`，确认仅公开文章进入产物与搜索索引，空频道显示明确空状态。
-3. 推送到 `main` 并在仓库 Settings → Variables 设置 `PUBLISH_ENABLED=true`，由 Deploy to GitHub Pages 工作流发布；线上冒烟通过后再在个人主页添加 Blog 外链。
+3. 推送到 `main`，在仓库 Settings → Pages → Source 选择 GitHub Actions，并在 Settings → Variables 设置 `PUBLISH_ENABLED=true`，由 Deploy to GitHub Pages 工作流发布；线上冒烟通过后再在个人主页添加 Blog 外链。
 
 ## 写作流程
 
@@ -108,4 +109,6 @@ tests/compat.mjs               跨浏览器布局与键盘回归（Chromium/Fire
 scripts/build-prototype.mjs    原型构建脚本
 scripts/index-search.mjs       Pagefind 搜索索引生成（空库跳过并清理旧索引）
 scripts/check-dist.mjs         生产产物隔离检查
+scripts/generate-og.mjs        生成 public/og/ 下的默认分享图
+public/og/                     首页、算法、机器学习三张 1200×630 默认分享图
 ```

@@ -17,7 +17,7 @@ const PAGES = [
   { name: '算法文章', path: '/algorithm/dijkstra-heap/', ready: 'article[data-pagefind-body]' },
   { name: '机器学习文章', path: '/ml/diffusion-forward/', ready: 'article[data-pagefind-body]' },
   { name: '搜索结果', path: '/search/?q=%E6%9C%80%E7%9F%AD%E8%B7%AF', ready: '.results a' },
-  { name: '404', path: '/missing-page/', ready: 'main h1' },
+  { name: '404', path: '/missing-page/', ready: 'main h1', status: 404, heading: '这个坐标上没有节点。' },
 ];
 
 const BROWSERS = [
@@ -68,12 +68,22 @@ async function checkLayout(label, browser) {
     await page.setViewportSize({ width, height: HEIGHTS[width] });
     const issues = [];
     for (const item of PAGES) {
-      await page.goto(BASE + item.path, { waitUntil: 'domcontentloaded' });
+      const response = await page.goto(BASE + item.path, { waitUntil: 'domcontentloaded' });
+      const expectedStatus = item.status ?? 200;
+      const actualStatus = response?.status();
+      const statusOk = expectedStatus === 404 ? actualStatus === 404 : actualStatus === 200 || actualStatus === 304;
+      if (!statusOk) {
+        issues.push(`${item.name} 状态码 ${actualStatus}（预期 ${expectedStatus === 404 ? 404 : '200/304'}）`);
+      }
       try {
         await page.waitForSelector(item.ready, { timeout: 8000 });
       } catch {
         issues.push(`${item.name} 缺少 ${item.ready}`);
         continue;
+      }
+      if (item.heading) {
+        const heading = await page.locator(item.ready).first().innerText();
+        if (!heading.includes(item.heading)) issues.push(`${item.name} 文案不符：${heading.slice(0, 24)}`);
       }
       await page.waitForTimeout(120);
       const metrics = await page.evaluate(() => {
@@ -195,10 +205,18 @@ try {
       continue;
     }
     try {
-      await checkLayout(entry.name, browser);
-      await checkKeyboard(entry.name, browser);
+      try {
+        await checkLayout(entry.name, browser);
+      } catch (error) {
+        record(`${entry.name} 布局检查`, false, String(error?.message ?? error).split('\n')[0]);
+      }
+      try {
+        await checkKeyboard(entry.name, browser);
+      } catch (error) {
+        record(`${entry.name} 键盘检查`, false, String(error?.message ?? error).split('\n')[0]);
+      }
     } finally {
-      await browser.close();
+      await browser.close().catch(() => {});
     }
   }
 } finally {
