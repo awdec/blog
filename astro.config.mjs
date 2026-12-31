@@ -11,7 +11,7 @@ import { rehypeContent } from './src/lib/rehype-content.mjs';
 const prototypeDemo = process.env.PROTOTYPE_DEMO === '1';
 
 export default defineConfig({
-  site: 'https://awdec.github.io',
+  site: 'https://awdec.online',
   base: '/blog',
   output: 'static',
   integrations: [

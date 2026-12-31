@@ -218,7 +218,7 @@ if (!visible.length) {
 }
 
 // 分享预览元信息：所有 HTML 必须有 og:image 与 twitter:image，两者一致且站内图片真实存在于产物
-const SITE_ORIGIN = 'https://awdec.github.io';
+const SITE_ORIGIN = 'https://awdec.online';
 const SHARE_BASE = '/blog';
 const readMeta = (html, pattern) => {
   const match = pattern.exec(html);

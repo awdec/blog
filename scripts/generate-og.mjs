@@ -117,7 +117,7 @@ const portal = `<!doctype html><html><style>${baseCss}
       </div>
     </div>
   </div>
-  <div class="foot mono"><span>awdec.github.io/blog</span><span class="sans">把推导写清楚，把代码读明白。</span></div>
+  <div class="foot mono"><span>awdec.online/blog</span><span class="sans">把推导写清楚，把代码读明白。</span></div>
 </body></html>`;
 
 const algorithm = `<!doctype html><html><style>${baseCss}
@@ -163,7 +163,7 @@ const algorithm = `<!doctype html><html><style>${baseCss}
 }</pre>
     </div>
   </div>
-  <div class="foot mono"><span>awdec.github.io/blog/algorithm/</span><span class="sans">把推导写清楚</span></div>
+  <div class="foot mono"><span>awdec.online/blog/algorithm/</span><span class="sans">把推导写清楚</span></div>
 </body></html>`;
 
 const ml = `<!doctype html><html><style>${baseCss}
@@ -214,7 +214,7 @@ const ml = `<!doctype html><html><style>${baseCss}
       <div class="formula">x_t = √ᾱ_t · x_0 + √(1 − ᾱ_t) · <b>ε</b></div>
     </div>
   </div>
-  <div class="foot mono"><span>awdec.github.io/blog/ml/</span><span class="sans">把代码读明白</span></div>
+  <div class="foot mono"><span>awdec.online/blog/ml/</span><span class="sans">把代码读明白</span></div>
 </body></html>`;
 
 async function launch() {

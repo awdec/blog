@@ -19,5 +19,5 @@ export const channelHref = (channel: ChannelId) => withBase(`/${channel}/`);
 export const postHref = (id: string) => withBase(`/${id}/`);
 
 export const EXTERNAL_LINKS = {
-  homepage: 'https://awdec.github.io/',
+  homepage: 'https://awdec.online/',
 };

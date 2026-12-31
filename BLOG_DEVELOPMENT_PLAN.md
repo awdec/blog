@@ -1,6 +1,6 @@
 # awdec 技术博客开发计划
 
-版本 2.2 · 2026-12-31 · 状态：M0–M4 本地实现与验证完成（复审修正已合入），等待 v1.0.0 线上发布
+版本 2.3 · 2026-12-31 · 状态：M0–M4 完成并已部署到 https://awdec.online/blog/，v1.0.0 标签与个人主页外链待收尾
 
 > 本文件可单独迁移。本文件已放入博客仓库根目录，按 M0 → M4 推进；个人主页继续承担个人介绍、项目和竞赛经历展示，博客上线后仅需添加外链。
 
@@ -10,7 +10,7 @@
 
 **已确定**：路线 A，Astro + React + Motion；一个博客、两个独立频道；视觉采用「数字终端 × 神经网络」。优先打磨频道切换、文章展开与长文阅读。
 
-**实施默认值**：独立仓库 `awdec/blog`，GitHub Pages 发布到 `https://awdec.github.io/blog/`，使用 npm 和 TypeScript。仓库名、路径、颜色与动画时长可在原型评审时调整。下文链接路径均相对于博客根目录。
+**实施默认值**：独立仓库 `awdec/blog`，GitHub Pages 发布到 `https://awdec.online/blog/`（最初按 `https://awdec.github.io/blog/` 设计，上线时随个人主页仓库的自定义域 `awdec.online` 调整；`awdec.github.io/blog/` 会自动 301 跳转），使用 npm 和 TypeScript。仓库名、路径、颜色与动画时长可在原型评审时调整。下文链接路径均相对于博客根目录。
 
 **首版范围**：门户、双频道列表、文章页、标签筛选、搜索、目录、分享链接、移动端和静态部署。首版暂缓登录、评论、数据库、在线判题、AI 检索、Three.js、第三频道和独立后台。保留 MDX 扩展点，不提前引入整套可视化依赖。
 
@@ -111,7 +111,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 
 export default defineConfig({
-  site: 'https://awdec.github.io',
+  site: 'https://awdec.online',
   base: '/blog',
   output: 'static',
   integrations: [react(), mdx()],
@@ -359,6 +359,7 @@ direction: "生成模型"
 - 发布流程：仅保留手动编排一条路径（`deploy.yml`：checkout → setup-node → configure-pages → `npm ci` → check → test:unit → build → check:dist → 产物校验 → upload-pages-artifact → deploy-pages，`PUBLISH_ENABLED=true` 才运行）；`workflow_dispatch` 新增 `ref` 输入（提交 SHA、分支或标签，留空使用触发引用），用于失败时从上次正常提交重新部署，`push` 仅限 `main`。本仓库当前未配置远端，Actions 远端实跑、线上地址记录与个人主页外链尚未执行。
 - 审查修正（`f30a7d3` 之后）：`deploy.yml` 检出改为 `ref: ${{ inputs.ref || github.sha }}`，自动发布固定为触发工作流提交的 SHA；工作流级权限收敛为 `contents: read`，`build` 任务仅保留 `contents: read` + `pages: read`，`deploy` 任务单独授予 `pages: write` + `id-token: write`。新增 `scripts/generate-og.mjs` 生成 `public/og/default.png`、`algorithm.png`、`ml.png`（1200×630，约 190 KB）；`BaseLayout.astro` 新增 `image`/`imageAlt` 属性，默认图经 `withBase` 拼接 `/blog/` 基路径后统一转为绝对 URL，文章有 `cover` 时优先使用封面绝对 URL 并省略固定宽高，无封面回退频道默认图，输出 `og:image`、`og:image:alt`、`og:image:width/height`（仅默认图）、`twitter:image`、`twitter:image:alt`，`twitter:card` 改为 `summary_large_image`。实测分享元信息（临时 2 篇公开样例：算法无封面 + ML 站内相对路径封面 `/og/ml.png`）：首页 `.../blog/og/default.png`、算法列表与无封面文章回退 `algorithm.png`（1200/630）、ML 列表 `ml.png`、有封面文章 `.../blog/og/ml.png` 且 `og:image:alt` 取 `coverAlt`、无固定宽高；三张图 `/blog/og/*.png` 均 200 且 PNG 头为 1200×630；生产构建 7 页、索引 2 篇、`check:dist` 通过（公开 2 篇、隐藏 4 篇、105 个产物文件）。样例已清理。`tests/compat.mjs` 为每页增加 HTTP 状态码校验（正常页接受 200/304，404 页必须 404 且 `main h1` 为「这个坐标上没有节点。」），每个浏览器的布局与键盘检查分别 try/catch，单个浏览器启动或建页异常只记失败并继续其余浏览器。复测：`npm run check` 33 个文件 0 问题，`npm run test:unit` 5/5，`npm run test:e2e` 83/83，`npm run test:compat` 36/36（Chromium、Firefox、WebKit；Firefox/WebKit 重复访问同页返回 304，按缓存命中接受）。
 - 复审修正（`7d66623` 之后）：`scripts/generate-og.mjs` 的算法分享图代码改为合法写法（`while (!pq.empty()) { auto [d, v] = pq.top(); pq.pop(); ... }`，不再对 `std::priority_queue` 使用范围 `for`），已用 g++ 16.1.0 `-std=c++17 -fsyntax-only` 编译通过并重新生成 `public/og/algorithm.png`（视觉复核无截断）。`src/lib/url.ts` 的 `withBase()` 对已带基路径的站内路径（`/blog` 或 `/blog/...`）原样返回，不再重复拼接 `/blog/blog/`。`src/layouts/BaseLayout.astro` 分享图替代文本改为 `image ? imageAlt || fullTitle : fallbackImage.alt`，无封面时即使设置 `coverAlt` 也使用频道默认图描述。`scripts/check-dist.mjs` 新增分享元信息检查：每个 HTML 必须包含 `og:image` 与 `twitter:image` 且两者一致；站内图片必须位于 `/blog/` 基路径下且对应文件存在于 `dist`；外部 http(s) 图片保持原样，非绝对 URL 报错。复测（临时 3 篇公开样例：无封面 + `coverAlt`、`cover: /blog/og/ml.png`、`cover: https://example.com/cover.png`）：无封面文章使用算法频道默认图与默认替代文本；已含 `/blog/` 前缀的封面不重复拼接（页面 `<img>` 与 `og:image` 均为 `https://awdec.github.io/blog/og/ml.png`）；外部封面保持原样且替代文本回退为文章标题；`check:dist` 通过（公开 3 篇、隐藏 4 篇、107 个产物文件）。负向验证：失效站内封面 `/og/not-existing.png` 使 `check:dist` 以退出码 1 报「og:image 指向的站内图片不存在」；篡改 `dist/index.html` 的 `twitter:image` 后以退出码 1 报「og:image 与 twitter:image 不一致」。样例已清理，零文章生产构建 87 个产物文件且 `check:dist` 通过；`astro check` 33 个文件 0 问题，`test:unit` 5/5，`test:e2e` 83/83，`test:compat` 36/36。补充修正（`f9d843e` 之后）：站内分享图检查进一步要求目标为普通文件（`statSync().isFile()`）并按文件头校验 PNG/JPEG/GIF/WebP/SVG 格式；临时样例中 `cover: /og/`（目录）与 `cover: /index.html` 均被拦截（退出码 1，分别提示「不存在或不是文件」与「不是支持的图片格式」），`cover: /favicon.svg` 通过但给出「部分社交平台不渲染」警告（退出码 0）。样例已清理，`check:dist` 通过（公开 0 篇、隐藏 4 篇、87 个产物文件），`astro check` 33 个文件 0 问题。
+- 域名切换（线上发布时）：个人主页仓库 `awdec.github.io` 已绑定自定义域 `awdec.online`，GitHub Pages 会把 `https://awdec.github.io/blog/` 及其子路径 301 跳转到 `https://awdec.online/blog/` 对应路径；实测 `awdec.online/blog/` 首页、双频道、搜索、RSS、sitemap 与 404 均正常（200 / 404）。为避免 canonical、`og:url` 与 `og:image` 指向跳转地址，`astro.config.mjs` 的 `site` 改为 `https://awdec.online`（`base` 保持 `/blog`），`scripts/check-dist.mjs` 的 `SITE_ORIGIN` 同步改为 `https://awdec.online`，`src/lib/url.ts` 的 `EXTERNAL_LINKS.homepage` 改为 `https://awdec.online/`，`scripts/generate-og.mjs` 的分享图页脚改为 `awdec.online/blog` 并重新生成三张 PNG。构建产物中 canonical、`og:url`、`og:image`、`twitter:image`、RSS 与 sitemap 均输出 `https://awdec.online/blog/...`；博客仓库无需设置 CNAME 或自定义域，个人主页根路径不受影响（若个人主页仓库以后移除该自定义域，需将 `site` 与 `SITE_ORIGIN` 改回 `https://awdec.github.io`）。复测 `check:dist` 通过（公开 0 篇、隐藏 4 篇、87 个产物文件），`astro check` 33 个文件 0 问题，`test:unit` 5/5，`test:e2e` 83/83，`test:compat` 36/36。作者已暂存的 AW 品牌图标改动（`src/lib/brand.ts`、页眉标志、favicon 与分享图品牌标志）已先行单独提交为 `691b45e`。
 - 已知问题：190px 极窄视口下顶栏单行不换行导致 37px 横向溢出（来源为 M3 新增的搜索入口；320px 起及验收宽度 360/390/768/1440 均无溢出）；`src/lib/xml.ts` 的转义不含双引号（当前仅用于元素文本）；`scripts/generate-og.mjs` 依赖本机 Chrome 或 Edge（或已安装的 Playwright Chromium）；真实触摸设备与真实网络未测。
 
 **首版完成条件**：两条频道浏览路径、独立写作发布流程、跨设备阅读与搜索均通过验证。记录线上地址、发布提交和已知问题。

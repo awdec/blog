@@ -26,7 +26,7 @@ node scripts/generate-og.mjs  # 根据 src/lib/brand.ts 生成站点图标及三
 npm test                 # test:unit + test:e2e
 ```
 
-所有站内路径都带 `/blog/` 基路径，本地访问入口为 `http://localhost:4321/blog/`。端到端测试使用独立端口（预览 `4329`、dev `4330`），compat 使用预览端口 `4331`。预览服务器为单实例：运行 `test:e2e`、`test:compat` 或另起预览前，先停止本机其他 `npm run preview`。`test:compat` 需要 Playwright 的 Firefox 与 WebKit（`npx playwright install firefox webkit`），Chromium 使用本机 Chrome 或 Edge。
+所有站内路径都带 `/blog/` 基路径，本地访问入口为 `http://localhost:4321/blog/`。线上地址为 `https://awdec.online/blog/`：个人主页仓库（`awdec.github.io`）绑定了自定义域 `awdec.online`，GitHub Pages 会把 `https://awdec.github.io/blog/` 自动 301 跳转到 `https://awdec.online/blog/`，博客直接复用该自定义域，无需在本仓库配置 CNAME 或自定义域，也不影响个人主页；若个人主页仓库以后移除该自定义域，需要把 `astro.config.mjs` 的 `site` 与 `scripts/check-dist.mjs` 的 `SITE_ORIGIN` 改回 `https://awdec.github.io`。端到端测试使用独立端口（预览 `4329`、dev `4330`），compat 使用预览端口 `4331`。预览服务器为单实例：运行 `test:e2e`、`test:compat` 或另起预览前，先停止本机其他 `npm run preview`。`test:compat` 需要 Playwright 的 Firefox 与 WebKit（`npx playwright install firefox webkit`），Chromium 使用本机 Chrome 或 Edge。
 
 ## 筛选与搜索
 
@@ -54,7 +54,7 @@ npm test                 # test:unit + test:e2e
 
 1. 停止本机其他预览进程，依次运行 `npm run check`、`npm run test:unit`、`npm run test:e2e`、`npm run test:compat`。
 2. 运行 `npm run build` 与 `npm run check:dist`，确认仅公开文章进入产物与搜索索引，空频道显示明确空状态。
-3. 推送到 `main`，在仓库 Settings → Pages → Source 选择 GitHub Actions，并在 Settings → Variables 设置 `PUBLISH_ENABLED=true`，由 Deploy to GitHub Pages 工作流发布；线上冒烟通过后再在个人主页添加 Blog 外链。
+3. 推送到 `main`，在仓库 Settings → Pages → Source 选择 GitHub Actions，并在 Settings → Variables 设置 `PUBLISH_ENABLED=true`，由 Deploy to GitHub Pages 工作流发布；博客沿用个人主页仓库的自定义域 `awdec.online`（不要在本仓库设置 CNAME 或自定义域），线上地址 `https://awdec.online/blog/`，冒烟通过后再在个人主页添加 Blog 外链。
 
 ## 写作流程
 
