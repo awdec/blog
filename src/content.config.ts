@@ -1,9 +1,54 @@
 import { defineCollection } from 'astro:content';
-import { glob } from 'astro/loaders';
+import { glob, type DataStore, type Loader } from 'astro/loaders';
 import { z } from 'astro/zod';
+import {
+  beijingDate,
+  isPostVisible,
+  type ContentMode,
+  type VisibilityInput,
+} from './lib/content-rules';
+
+const nodeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+  ?.env;
+const mode: ContentMode = import.meta.env.DEV
+  ? 'dev'
+  : nodeEnv?.PROTOTYPE_DEMO === '1'
+    ? 'prototype'
+    : 'production';
+
+// 在内容进入 store 之前按当前模式过滤：不可见文章的 MDX 模块、相对路径图片才不会进入构建图
+const postsLoader: Loader = {
+  name: 'visible-posts-loader',
+  load: async (context) => {
+    const source = glob({ base: './src/content/posts', pattern: '**/*.{md,mdx}' });
+    const { store } = context;
+    const today = beijingDate();
+    const isVisible = (data: Record<string, unknown>) =>
+      isPostVisible(data as unknown as VisibilityInput, today, mode);
+    const visibleStore = {
+      ...store,
+      get: (key: string) => {
+        const entry = store.get(key);
+        return entry && isVisible(entry.data) ? entry : undefined;
+      },
+      has: (key: string) => {
+        const entry = store.get(key);
+        return Boolean(entry && isVisible(entry.data));
+      },
+      set: (entry: Parameters<DataStore['set']>[0]) => {
+        if (!isVisible(entry.data)) {
+          store.delete(entry.id);
+          return false;
+        }
+        return store.set(entry);
+      },
+    } as DataStore;
+    await source.load({ ...context, store: visibleStore });
+  },
+};
 
 const posts = defineCollection({
-  loader: glob({ base: './src/content/posts', pattern: '**/*.{md,mdx}' }),
+  loader: postsLoader,
   schema: z.looseObject({
     title: z.string().min(1),
     description: z.string().min(1),

@@ -13,6 +13,7 @@
     "build:prototype": "node scripts/build-prototype.mjs",
     "preview": "astro preview",
     "test:unit": "node tests/visibility.mjs",
+    "check:dist": "node scripts/check-dist.mjs",
     "test:e2e": "node scripts/build-prototype.mjs && node tests/e2e.mjs",
     "test": "npm run test:unit && npm run test:e2e"
   },

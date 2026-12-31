@@ -1,6 +1,6 @@
 # awdec 技术博客开发计划
 
-版本 1.4 · 2026-12-31 · 状态：M0–M2 已完成（复查问题已修正），准备进入 M3
+版本 1.5 · 2026-12-31 · 状态：M0–M2 已完成（第二次复查问题已修正），准备进入 M3
 
 > 本文件可单独迁移。本文件已放入博客仓库根目录，按 M0 → M4 推进；个人主页继续承担个人介绍、项目和竞赛经历展示，博客上线后仅需添加外链。
 
@@ -208,7 +208,7 @@ const { Content } = await render(entry);
 1. **先生成公开页面，再建索引。** M0 使用 `astro build`。M3 安装 `pagefind@1.6.0`，有公开文章时将 `npm run build` 对应命令设为 `astro build && pagefind --site dist`。搜索模块从博客基路径下加载 `/blog/pagefind/pagefind.js`。验证搜索结果的链接只包含一次 `/blog/`。
 2. **限定索引范围。** 文章与搜索页均采用 `<html lang="zh-CN">`。Pagefind 默认跳过缺少外层 `<html>` 的片段，缺少 `lang` 时可能识别为 `unknown`。仅给文章标题和正文的外层加 `data-pagefind-body`，全站一旦出现该标记，未标记的页面不收录。导航、目录和推荐链接放在标记外。实现频道搜索时另加频道过滤元数据。
 3. **处理零文章。** 如果全站没有任何正文标记，Pagefind 默认可能改为收录普通页面。上线前将索引步骤封装为脚本，检查本次干净构建的文章页数量。零篇时跳过建索引、确保无旧索引并显示空状态；有公开文章却缺少正文标记时让构建失败。
-4. **只选择一条部署路径。** 默认采用下表的手动流程，方便在上传前验证生成页和索引。两个流程都使用独立的部署任务，依赖构建成功，设置环境 `github-pages`，授予 `contents: read`、`pages: write`、`id-token: write` 所需权限。PR 只检查，主分支才发布。原型阶段已落地的 `.github/workflows/deploy.yml` 以仓库变量 `PUBLISH_ENABLED=true` 为前提，未设置时只有 `ci.yml` 运行检查与生产构建，不会对外发布；`npm run build` 的生产产物不包含任何原型数据。
+4. **只选择一条部署路径。** 默认采用下表的手动流程，方便在上传前验证生成页和索引。两个流程都使用独立的部署任务，依赖构建成功，设置环境 `github-pages`，授予 `contents: read`、`pages: write`、`id-token: write` 所需权限。PR 只检查，主分支才发布。原型阶段已落地的 `.github/workflows/deploy.yml` 以仓库变量 `PUBLISH_ENABLED=true` 为前提，未设置时只有 `ci.yml` 运行类型检查、单元测试、生产构建与 `check:dist` 产物检查，不会对外发布；`npm run build` 的生产产物不包含任何原型数据。
 
 | 路径 | 构建任务（按顺序） | 部署任务 |
 | --- | --- | --- |
@@ -295,7 +295,7 @@ direction: "生成模型"
 
 **验收**：干净环境执行 `npm ci` 后可检查、构建和预览。直达或刷新 `/blog/ml/` 等嵌套路由无资源丢失。个人主页仓库无需参与构建。
 
-**验证记录（2026-12-31）**：仓库根目录已初始化工程，`.node-version` 固定 Node 24.22.1 并生成 `package-lock.json`；`src/lib/url.ts` 的 `withBase()` 统一拼接 `/blog/`，外链、`mailto:`、锚点原样返回。`npm run check` 为 0 错误 0 警告 0 提示；生产构建输出 `index.html`、`algorithm/`、`ml/`、`404.html` 共 4 页；`astro preview` 下 `/blog/`、`/blog/algorithm/`、`/blog/ml/` 与 `/blog/_astro/*` 均 200，未知路径 404，favicon 位于 `public/favicon.svg`。`ci.yml` 运行检查与生产构建；`deploy.yml` 采用手动编排并以 `PUBLISH_ENABLED=true` 为前提，尚未在远端实跑；干净环境的 `npm ci` 待在首次 CI 中确认（锁定文件已生成）。
+**验证记录（2026-12-31）**：仓库根目录已初始化工程，`.node-version` 固定 Node 24.22.1 并生成 `package-lock.json`；`src/lib/url.ts` 的 `withBase()` 统一拼接 `/blog/`，外链、`mailto:`、锚点原样返回。`npm run check` 为 0 错误 0 警告 0 提示；生产构建输出 `index.html`、`algorithm/`、`ml/`、`404.html` 共 4 页；`astro preview` 下 `/blog/`、`/blog/algorithm/`、`/blog/ml/` 与 `/blog/_astro/*` 均 200，未知路径 404，favicon 位于 `public/favicon.svg`。`ci.yml` 运行类型检查、单元测试、生产构建与产物检查；`deploy.yml` 采用手动编排并以 `PUBLISH_ENABLED=true` 为前提，尚未在远端实跑；干净环境的 `npm ci` 待在首次 CI 中确认（锁定文件已生成）。
 
 ### M1 · 双频道可交互原型（首个评审点）
 
@@ -325,7 +325,7 @@ direction: "生成模型"
 - 交互岛屿：`NoiseScheduleDemo` 使用 `client:visible`。首屏未滚动到演示区域时 `astro-island` 保留 `ssr`，性能资源中不含组件脚本；滚动进入视口后加载并水合，键盘 Home / 方向键可将 `t` 调到 0 / 1 并更新信号与噪声系数。算法文章与其他页面不含该岛屿，也不引用其脚本。
 - 关闭 JavaScript：在 390px、`javaScriptEnabled: false` 的浏览器上下文中，正文、KaTeX 公式（20 处）、Python 与 C++ 代码块、配图（720×400）及移动端目录仍可阅读；`prefers-reduced-motion` 下的降级路径保持原样。
 - 开发刷新：使用 `astro dev --ignore-lock` 启动独立实例，临时草稿探针文章可直接访问；修改 Markdown 标题保存后已打开页面自动刷新；测试结束自动删除探针且不影响本机已运行的 dev 服务器。
-- 自动化：`npm run check` 0 错误 0 警告 0 提示；`npm run test:unit` 5/5；`npm run test:e2e` 66/66。回归评审问题：返回列表改为在捕获阶段拦截并调用 `history.back()`，历史记录长度 4→4，随后浏览器后退回到首页而非刚读的文章；测试改为按原型文章路径定位，不再断言卡片总数；页脚模式标识仅在 dev（开发模式）与原型构建（原型演示）显示，生产页脚不再出现原型文案；`build:prototype` 不再包含普通草稿与未来日期文章。第二次复查修正：目录跳转改用 `history.replaceState` 同步哈希，目录点击不新增历史记录，使用目录后点击返回仍回到频道列表（历史长度 4→4，再后退回门户）；`awdec:from-list` 改为记录来源列表与目标文章路径，仅当当前文章确实从该频道列表进入时才执行 `history.back()`，从算法文章直达机器学习文章后返回进入机器学习频道；滚动恢复测试先 `scrollIntoViewIfNeeded()` 再记录基准（347→347），临时新增公开文章复测仍 66/66；dev 自动刷新探针改用随机目录名并只清理该目录。生产构建仍为 4 页，未检出原型/草稿文章、岛屿脚本或模式标识。
+- 自动化：`npm run check` 0 错误 0 警告 0 提示；`npm run test:unit` 5/5；`npm run test:e2e` 72/72。回归评审问题：返回列表改为在捕获阶段拦截并调用 `history.back()`，历史记录长度 4→4，随后浏览器后退回到首页而非刚读的文章；测试改为按原型文章路径定位，不再断言卡片总数；页脚模式标识仅在 dev（开发模式）与原型构建（原型演示）显示，生产页脚不再出现原型文案；`build:prototype` 不再包含普通草稿与未来日期文章。第二次复查修正：目录跳转改用 `history.replaceState` 同步哈希，目录点击不新增历史记录，使用目录后点击返回仍回到频道列表（历史长度 4→4，再后退回门户）；`awdec:from-list` 改为记录来源列表与目标文章路径，仅当当前文章确实从该频道列表进入时才执行 `history.back()`，从算法文章直达机器学习文章后返回进入机器学习频道；滚动恢复测试先 `scrollIntoViewIfNeeded()` 再记录基准（347→347），临时新增公开文章复测仍通过；dev 自动刷新探针改用随机目录名并只清理该目录。第三次复查修正：`src/content.config.ts` 改为包装 glob loader，在写入 store 之前按当前模式过滤条目，并拦截旧缓存条目的 `get/has/set`，使草稿、未来日期与原型文章的 MDX 模块、相对路径图片和组件脚本都不进入构建图；连续 `build:prototype` → `build` 以及临时添加隐藏 `.mdx`/`.md`（含配图与组件）后生产产物均无 `NoiseScheduleDemo`、`noise-schedule`、隐藏图片或隐藏文本；新增 `scripts/check-dist.mjs`（`npm run check:dist`）校验隐藏页面、文本、资源与 MDX 组件未进入生产产物，CI 与部署流程加入 `test:unit` 与 `check:dist`；目录高亮在滚动到底部时激活最后章节（1440×720 点击末节目录高亮正确，扩散模型文章滚到底高亮「结论与参考资料」）；来源信息写入当前文章 `history.state` 的 `awdec` 字段，浏览器后退再前进后点击返回仍回到频道列表且历史长度 4→4、再后退回门户。生产构建仍为 4 页，未检出原型/草稿文章、岛屿脚本或模式标识。
 - 已知未覆盖：GitHub Actions 远端执行、Firefox / WebKit、Lighthouse 与真实触摸设备，留待 M3–M4。
 
 ### M3 · 内容发现与导航闭环

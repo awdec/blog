@@ -270,7 +270,7 @@ try {
   await histContext.close();
 
   // 6d. 使用目录跳转后点击返回列表仍能回到频道，且不新增历史记录
-  const tocContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const tocContext = await browser.newContext({ viewport: { width: 1440, height: 720 } });
   const tocPage = await tocContext.newPage();
   const tocErrors = [];
   tocPage.on('pageerror', (error) => tocErrors.push(String(error)));
@@ -287,10 +287,16 @@ try {
   await tocPage.locator('.toc-aside a[data-toc-link="复杂度与易错点"]').click();
   await tocPage.waitForTimeout(900);
   const lenAfterToc = await tocPage.evaluate(() => history.length);
+  const activeAfterLastToc = await tocPage.locator('.toc-aside a.is-active').allInnerTexts();
   record(
     '目录跳转同步 URL 哈希且不新增历史记录',
     decodeURIComponent(tocPage.url()).endsWith('#复杂度与易错点') && lenAfterToc === lenTocStart,
     `len=${lenTocStart}->${lenAfterToc}, url=${decodeURIComponent(tocPage.url())}`,
+  );
+  record(
+    '1440×720 点击末节目录时高亮最后章节',
+    activeAfterLastToc.length === 1 && activeAfterLastToc[0] === '复杂度与易错点',
+    activeAfterLastToc.join(','),
   );
   await tocPage.locator('a[data-back-link]').click();
   await tocPage.waitForURL(`${BASE}/algorithm/`, { timeout: 5000 });
@@ -327,6 +333,45 @@ try {
   );
   record('直达另一频道文章流程无未捕获错误', directErrors.length === 0, directErrors.join(' | '));
   await directContext.close();
+
+  // 6f. 浏览器后退再前进后，返回链接仍回到频道列表且不新增历史记录
+  const forwardContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const forwardPage = await forwardContext.newPage();
+  const forwardErrors = [];
+  forwardPage.on('pageerror', (error) => forwardErrors.push(String(error)));
+  await forwardPage.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await forwardPage.locator('a.channel-entry[data-channel="algorithm"]').click();
+  await forwardPage.waitForURL(`${BASE}/algorithm/`);
+  await forwardPage.waitForTimeout(400);
+  await forwardPage.locator('a.alg-card[href="/blog/algorithm/dijkstra-heap/"]').click();
+  await forwardPage.waitForURL(/\/blog\/algorithm\/dijkstra-heap\/$/);
+  await forwardPage.waitForTimeout(450);
+  const lenForwardStart = await forwardPage.evaluate(() => history.length);
+  await forwardPage.goBack();
+  await forwardPage.waitForURL(`${BASE}/algorithm/`, { timeout: 5000 });
+  await forwardPage.waitForTimeout(500);
+  await forwardPage.goForward();
+  await forwardPage.waitForURL(/\/blog\/algorithm\/dijkstra-heap\/$/, { timeout: 5000 });
+  await forwardPage.waitForTimeout(550);
+  await forwardPage.locator('a[data-back-link]').click();
+  await forwardPage.waitForURL(`${BASE}/algorithm/`, { timeout: 5000 });
+  await forwardPage.waitForTimeout(500);
+  const lenForwardAfter = await forwardPage.evaluate(() => history.length);
+  record(
+    '浏览器后退再前进后点击返回回到频道列表',
+    forwardPage.url() === `${BASE}/algorithm/`,
+    forwardPage.url(),
+  );
+  record(
+    '后退前进后返回仍不新增历史记录',
+    lenForwardAfter === lenForwardStart,
+    `${lenForwardStart} -> ${lenForwardAfter}`,
+  );
+  await forwardPage.goBack();
+  await forwardPage.waitForTimeout(600);
+  record('后退前进后返回再后退回门户', forwardPage.url() === `${BASE}/`, forwardPage.url());
+  record('前进后退流程无未捕获错误', forwardErrors.length === 0, forwardErrors.join(' | '));
+  await forwardContext.close();
 
   // 7. 直达机器学习文章（MDX）：目录、进度、锚点、图片放大、按需岛屿
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -407,7 +452,13 @@ try {
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(450);
   const scaleBottom = await progressScale();
+  const activeAtBottom = await page.locator('.toc-aside a.is-active').allInnerTexts();
   record('滚动到底部时进度条完成', scaleBottom >= 0.99, `scale=${scaleBottom.toFixed(3)}`);
+  record(
+    '滚动到底部时目录高亮最后章节',
+    activeAtBottom.length === 1 && activeAtBottom[0] === '结论与参考资料',
+    activeAtBottom.join(','),
+  );
 
   await page.locator('.article-figure img').scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
