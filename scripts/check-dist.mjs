@@ -224,6 +224,37 @@ const readMeta = (html, pattern) => {
   const match = pattern.exec(html);
   return match ? match[1].replaceAll('&amp;', '&') : null;
 };
+// 按文件头识别常见图片格式，避免目录、HTML 等存在但无法作为分享图的路径通过检查
+function shareImageKind(file) {
+  const buffer = readFileSync(file);
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return 'png';
+  }
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpeg';
+  if (buffer.length >= 6 && ['GIF87a', 'GIF89a'].includes(buffer.subarray(0, 6).toString('ascii'))) return 'gif';
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  const head = buffer.subarray(0, 1024).toString('utf8').replace(/^\uFEFF/, '');
+  if (/^\s*(?:<\?xml[\s\S]*?\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(head)) {
+    return 'svg';
+  }
+  return null;
+}
 for (const [file, content] of distText) {
   if (!file.endsWith('.html')) continue;
   const rel = posix(relative(distDir, file));
@@ -242,7 +273,17 @@ for (const [file, content] of distText) {
       try {
         decoded = decodeURIComponent(encoded);
       } catch {}
-      if (!existsSync(join(distDir, decoded))) fail(`${label} 指向的站内图片不存在: ${url} (${rel})`);
+      const full = join(distDir, decoded);
+      if (!existsSync(full) || !statSync(full).isFile()) {
+        fail(`${label} 指向的站内图片不存在或不是文件: ${url} (${rel})`);
+        continue;
+      }
+      const kind = shareImageKind(full);
+      if (!kind) {
+        fail(`${label} 指向的文件不是支持的图片格式（PNG/JPEG/GIF/WebP/SVG）: ${url} (${rel})`);
+      } else if (kind === 'svg' && label === 'og:image') {
+        warn(`分享图使用 SVG，部分社交平台不渲染: ${url} (${rel})`);
+      }
     } else if (url.startsWith(`${SITE_ORIGIN}/`)) {
       fail(`${label} 缺少基路径 ${SHARE_BASE}/: ${url} (${rel})`);
     } else if (!/^https?:\/\//.test(url)) {

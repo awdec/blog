@@ -19,7 +19,7 @@ npm run build            # 生产构建（仅公开文章，排除草稿、未�
 npm run build:prototype  # 原型构建（公开文章 + 原型测试数据，不含普通草稿与未来文章）
 npm run preview          # 预览 dist（默认 http://localhost:4321/blog/）
 npm run test:unit        # 可见性规则单元测试（ID、北京时间跨日、三种模式）
-npm run check:dist       # 生产产物检查（处理 BOM/YAML；页脚标识元素、路由、内容哈希、来源映射与分享图元信息强制校验，隐藏文本仅警告）
+npm run check:dist       # 生产产物检查（处理 BOM/YAML；页脚标识元素、路由、内容哈希、来源映射与分享图元信息/格式强制校验，隐藏文本与 SVG 分享图仅警告）
 npm run test:e2e         # 原型构建 + Playwright 端到端测试（含 dev 保存刷新检查）
 npm run test:compat      # 原型构建 + 跨浏览器回归（Chromium/Firefox/WebKit × 360/390/768/1440 布局与键盘）
 node scripts/generate-og.mjs  # 重新生成 public/og/ 下三张 1200×630 默认分享图（需本机 Chrome 或 Edge）
