@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, dirname, extname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse as parseYaml } from 'yaml';
 import { beijingDate, isPostVisible, parsePostId } from '../src/lib/content-rules.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,33 +23,15 @@ function walk(dir) {
 function parseFrontmatter(text) {
   const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!match) return {};
-  const data = {};
-  for (const line of match[1].split(/\r?\n/)) {
-    const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
-    if (!kv) continue;
-    const key = kv[1];
-    let value = kv[2].trim();
-    if (value === 'true') data[key] = true;
-    else if (value === 'false') data[key] = false;
-    else if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1).replace(/\\"/g, '"');
-      data[key] = value;
-    } else {
-      data[key] = value;
-    }
-  }
-  return data;
+  return parseYaml(match[1]) ?? {};
 }
 
 function sha256(file) {
   return createHash('sha256').update(readFileSync(file)).digest('hex');
 }
 
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function posix(file) {
+  return file.split(sep).join('/');
 }
 
 const errors = [];
@@ -62,7 +45,7 @@ if (!existsSync(distDir)) {
 const distFiles = walk(distDir);
 const distText = new Map();
 for (const file of distFiles) {
-  const ext = extname(file).toLowerCase();
+  const ext = file.slice(file.lastIndexOf('.')).toLowerCase();
   if (['.html', '.js', '.mjs', '.css', '.json', '.xml', '.txt', '.svg'].includes(ext)) {
     distText.set(file, readFileSync(file, 'utf8'));
   }
@@ -73,7 +56,7 @@ const postFiles = walk(postsDir).filter((file) => /[\\/]index\.(md|mdx)$/.test(f
 const visible = [];
 const hidden = [];
 for (const file of postFiles) {
-  const rel = relative(postsDir, file).split(sep).join('/');
+  const rel = posix(relative(postsDir, file));
   const id = rel.replace(/\/index\.(md|mdx)$/, '');
   const parsed = parsePostId(id);
   if (!parsed) {
@@ -81,32 +64,44 @@ for (const file of postFiles) {
     continue;
   }
   const raw = readFileSync(file, 'utf8');
-  const data = parseFrontmatter(raw);
-  const entry = { file, id, parsed, data, raw, dir: dirname(file) };
+  let data;
+  try {
+    data = parseFrontmatter(raw);
+  } catch (error) {
+    fail(`无法解析 frontmatter: ${id} (${error.message})`);
+    continue;
+  }
+  const entry = { file, id, parsed, data, dir: dirname(file) };
   const input = {
     draft: data.draft === true,
     prototype: data.prototype === true,
-    published: typeof data.published === 'string' ? data.published : '',
+    published:
+      typeof data.published === 'string'
+        ? data.published
+        : data.published instanceof Date
+          ? data.published.toISOString().slice(0, 10)
+          : '',
   };
   if (isPostVisible(input, today, 'production')) visible.push(entry);
   else hidden.push(entry);
 }
 
-const visibleHashes = new Set();
-for (const entry of visible) {
-  for (const file of walk(entry.dir)) {
+// 公开文章、public 与 src/assets 里出现过的资源内容属于合法产物，不能因为隐藏文章有相同内容就判泄露
+const allowedHashes = new Set();
+for (const dir of [join(root, 'public'), join(root, 'src', 'assets'), ...visible.map((entry) => entry.dir)]) {
+  for (const file of walk(dir)) {
     if (/[\\/]index\.(md|mdx)$/.test(file)) continue;
-    visibleHashes.add(sha256(file));
+    allowedHashes.add(sha256(file));
   }
 }
-
-const distFileNames = distFiles.map((file) => basename(file));
-const distHashes = new Map(distFiles.map((file) => [sha256(file), relative(distDir, file).split(sep).join('/')]));
+const distHashes = new Map(
+  distFiles.map((file) => [sha256(file), posix(relative(distDir, file))]),
+);
 
 for (const marker of ['data-demo-badge', '原型演示', '开发模式 · 含草稿与原型测试数据']) {
   for (const [file, content] of distText) {
     if (content.includes(marker)) {
-      fail(`生产产物包含开发/原型标识 "${marker}": ${relative(root, file)}`);
+      fail(`生产产物包含开发/原型标识 "${marker}": ${posix(relative(root, file))}`);
     }
   }
 }
@@ -122,38 +117,48 @@ for (const entry of hidden) {
   for (const text of [title, description].filter((value) => value.length >= 6)) {
     for (const [file, content] of distText) {
       if (content.includes(text)) {
-        fail(`生产产物包含隐藏文章文本 "${text.slice(0, 24)}": ${relative(root, file)} (${entry.id})`);
+        fail(`生产产物包含隐藏文章文本 "${text.slice(0, 24)}": ${posix(relative(root, file))} (${entry.id})`);
       }
     }
   }
 
+  // 只按内容哈希判断资源归属，避免不同文章的 diagram.svg / cover.png 等同名文件互相误判
   for (const file of walk(entry.dir)) {
     if (/[\\/]index\.(md|mdx)$/.test(file)) continue;
     const hash = sha256(file);
-    const stem = basename(file, extname(file));
-    const pattern = new RegExp(`^${escapeRegExp(stem)}\\.[A-Za-z0-9_-]+\\.`);
-    const leaked = distFileNames.find((name) => pattern.test(name));
-    if (leaked) {
-      fail(`隐藏文章资源进入生产产物: ${leaked} (${entry.id})`);
-    }
-    if (!visibleHashes.has(hash) && distHashes.has(hash)) {
-      fail(`隐藏文章资源内容与生产产物一致: ${distHashes.get(hash)} (${entry.id})`);
+    if (allowedHashes.has(hash)) continue;
+    if (distHashes.has(hash)) {
+      fail(`隐藏文章资源内容进入生产产物: ${distHashes.get(hash)} (${entry.id})`);
     }
   }
+}
 
-  if (entry.file.endsWith('.mdx')) {
-    const imports = [...entry.raw.matchAll(/^import\s+\w+\s+from\s+['"]([^'"]+)['"]/gm)]
-      .map((match) => match[1])
-      .filter((specifier) => specifier.startsWith('.'));
-    for (const specifier of imports) {
-      const target = join(entry.dir, specifier);
-      if (!existsSync(target)) continue;
-      const stem = basename(target, extname(target));
-      const pattern = new RegExp(`^${escapeRegExp(stem)}\\.[A-Za-z0-9_-]+\\.`);
-      const leaked = distFileNames.find((name) => pattern.test(name));
-      if (leaked) {
-        fail(`隐藏 MDX 文章组件进入生产产物: ${leaked} (${entry.id})`);
-      }
+// Astro 把进入构建图的 MDX 模块与资源记录在这两个映射文件里；只允许出现公开文章目录下的路径
+const visibleFiles = new Set(visible.map((entry) => posix(relative(root, entry.file))));
+const visibleDirs = visible.map((entry) => `${posix(relative(root, entry.dir))}/`);
+const contentMaps = [
+  ['内容模块映射', join(root, '.astro', 'content-modules.mjs')],
+  ['内容资源映射', join(root, '.astro', 'content-assets.mjs')],
+];
+for (const [label, file] of contentMaps) {
+  if (!existsSync(file)) continue;
+  const raw = readFileSync(file, 'utf8');
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {}
+  const normalized = [raw, decoded].map((text) => text.replaceAll('\\', '/'));
+  const referenced = new Set();
+  for (const text of normalized) {
+    for (const match of text.matchAll(/src\/content\/posts\/[A-Za-z0-9_\-./]+/g)) {
+      referenced.add(match[0]);
+    }
+  }
+  for (const path of referenced) {
+    if (/\.(md|mdx)$/.test(path)) {
+      if (!visibleFiles.has(path)) fail(`${label}包含不可见文章模块: ${path}`);
+    } else if (!visibleDirs.some((dir) => path.startsWith(dir))) {
+      fail(`${label}包含不可见文章资源: ${path}`);
     }
   }
 }

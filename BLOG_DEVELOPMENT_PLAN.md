@@ -1,6 +1,6 @@
 # awdec 技术博客开发计划
 
-版本 1.5 · 2026-12-31 · 状态：M0–M2 已完成（第二次复查问题已修正），准备进入 M3
+版本 1.6 · 2026-12-31 · 状态：M0–M2 已完成（产物检查误报已修正），准备进入 M3
 
 > 本文件可单独迁移。本文件已放入博客仓库根目录，按 M0 → M4 推进；个人主页继续承担个人介绍、项目和竞赛经历展示，博客上线后仅需添加外链。
 
@@ -325,7 +325,7 @@ direction: "生成模型"
 - 交互岛屿：`NoiseScheduleDemo` 使用 `client:visible`。首屏未滚动到演示区域时 `astro-island` 保留 `ssr`，性能资源中不含组件脚本；滚动进入视口后加载并水合，键盘 Home / 方向键可将 `t` 调到 0 / 1 并更新信号与噪声系数。算法文章与其他页面不含该岛屿，也不引用其脚本。
 - 关闭 JavaScript：在 390px、`javaScriptEnabled: false` 的浏览器上下文中，正文、KaTeX 公式（20 处）、Python 与 C++ 代码块、配图（720×400）及移动端目录仍可阅读；`prefers-reduced-motion` 下的降级路径保持原样。
 - 开发刷新：使用 `astro dev --ignore-lock` 启动独立实例，临时草稿探针文章可直接访问；修改 Markdown 标题保存后已打开页面自动刷新；测试结束自动删除探针且不影响本机已运行的 dev 服务器。
-- 自动化：`npm run check` 0 错误 0 警告 0 提示；`npm run test:unit` 5/5；`npm run test:e2e` 72/72。回归评审问题：返回列表改为在捕获阶段拦截并调用 `history.back()`，历史记录长度 4→4，随后浏览器后退回到首页而非刚读的文章；测试改为按原型文章路径定位，不再断言卡片总数；页脚模式标识仅在 dev（开发模式）与原型构建（原型演示）显示，生产页脚不再出现原型文案；`build:prototype` 不再包含普通草稿与未来日期文章。第二次复查修正：目录跳转改用 `history.replaceState` 同步哈希，目录点击不新增历史记录，使用目录后点击返回仍回到频道列表（历史长度 4→4，再后退回门户）；`awdec:from-list` 改为记录来源列表与目标文章路径，仅当当前文章确实从该频道列表进入时才执行 `history.back()`，从算法文章直达机器学习文章后返回进入机器学习频道；滚动恢复测试先 `scrollIntoViewIfNeeded()` 再记录基准（347→347），临时新增公开文章复测仍通过；dev 自动刷新探针改用随机目录名并只清理该目录。第三次复查修正：`src/content.config.ts` 改为包装 glob loader，在写入 store 之前按当前模式过滤条目，并拦截旧缓存条目的 `get/has/set`，使草稿、未来日期与原型文章的 MDX 模块、相对路径图片和组件脚本都不进入构建图；连续 `build:prototype` → `build` 以及临时添加隐藏 `.mdx`/`.md`（含配图与组件）后生产产物均无 `NoiseScheduleDemo`、`noise-schedule`、隐藏图片或隐藏文本；新增 `scripts/check-dist.mjs`（`npm run check:dist`）校验隐藏页面、文本、资源与 MDX 组件未进入生产产物，CI 与部署流程加入 `test:unit` 与 `check:dist`；目录高亮在滚动到底部时激活最后章节（1440×720 点击末节目录高亮正确，扩散模型文章滚到底高亮「结论与参考资料」）；来源信息写入当前文章 `history.state` 的 `awdec` 字段，浏览器后退再前进后点击返回仍回到频道列表且历史长度 4→4、再后退回门户。生产构建仍为 4 页，未检出原型/草稿文章、岛屿脚本或模式标识。
+- 自动化：`npm run check` 0 错误 0 警告 0 提示；`npm run test:unit` 5/5；`npm run test:e2e` 72/72。回归评审问题：返回列表改为在捕获阶段拦截并调用 `history.back()`，历史记录长度 4→4，随后浏览器后退回到首页而非刚读的文章；测试改为按原型文章路径定位，不再断言卡片总数；页脚模式标识仅在 dev（开发模式）与原型构建（原型演示）显示，生产页脚不再出现原型文案；`build:prototype` 不再包含普通草稿与未来日期文章。第二次复查修正：目录跳转改用 `history.replaceState` 同步哈希，目录点击不新增历史记录，使用目录后点击返回仍回到频道列表（历史长度 4→4，再后退回门户）；`awdec:from-list` 改为记录来源列表与目标文章路径，仅当当前文章确实从该频道列表进入时才执行 `history.back()`，从算法文章直达机器学习文章后返回进入机器学习频道；滚动恢复测试先 `scrollIntoViewIfNeeded()` 再记录基准（347→347），临时新增公开文章复测仍通过；dev 自动刷新探针改用随机目录名并只清理该目录。第三次复查修正：`src/content.config.ts` 改为包装 glob loader，在写入 store 之前按当前模式过滤条目，并拦截旧缓存条目的 `get/has/set`，使草稿、未来日期与原型文章的 MDX 模块、相对路径图片和组件脚本都不进入构建图；连续 `build:prototype` → `build` 以及临时添加隐藏 `.mdx`/`.md`（含配图与组件）后生产产物均无 `NoiseScheduleDemo`、`noise-schedule`、隐藏图片或隐藏文本；新增 `scripts/check-dist.mjs`（`npm run check:dist`）校验隐藏页面、文本、资源与 MDX 组件未进入生产产物，CI 与部署流程加入 `test:unit` 与 `check:dist`；目录高亮在滚动到底部时激活最后章节（1440×720 点击末节目录高亮正确，扩散模型文章滚到底高亮「结论与参考资料」）；来源信息写入当前文章 `history.state` 的 `awdec` 字段，浏览器后退再前进后点击返回仍回到频道列表且历史长度 4→4、再后退回门户。生产构建仍为 4 页，未检出原型/草稿文章、岛屿脚本或模式标识。第四次复查修正：`scripts/check-dist.mjs` 的 frontmatter 改用标准 YAML 解析器（`yaml` 2.9.1，已加入 devDependencies），正确处理 `draft: true # 注释`；资源归属改为内容哈希比对并排除公开文章、`public` 与 `src/assets` 中已存在的内容，不再按文件名前缀判断；MDX 组件改为检查 `.astro/content-modules.mjs` 与 `.astro/content-assets.mjs` 的来源路径，只允许出现公开文章目录下的模块与资源；复测同名不同内容的公开/草稿 `diagram.svg`、带行内注释的草稿与公开文章、公开与隐藏 MDX 复用同一组件均通过 `check:dist`，向 `dist` 注入隐藏图片副本时检查仍能检出泄漏；对应临时文章已清理，最终生产产物重新生成且 `check:dist` 通过。
 - 已知未覆盖：GitHub Actions 远端执行、Firefox / WebKit、Lighthouse 与真实触摸设备，留待 M3–M4。
 
 ### M3 · 内容发现与导航闭环

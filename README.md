@@ -19,7 +19,7 @@ npm run build            # 生产构建（仅公开文章，排除草稿、未�
 npm run build:prototype  # 原型构建（公开文章 + 原型测试数据，不含普通草稿与未来文章）
 npm run preview          # 预览 dist（默认 http://localhost:4321/blog/）
 npm run test:unit        # 可见性规则单元测试（ID、北京时间跨日、三种模式）
-npm run check:dist       # 生产产物检查（排除草稿/未来/原型文章页面、文本、图片与 MDX 组件）
+npm run check:dist       # 生产产物检查（标准 YAML 解析 frontmatter；按内容哈希与 Astro 来源映射校验隐藏文章未进入产物）
 npm run test:e2e         # 原型构建 + Playwright 端到端测试（含 dev 保存刷新检查）
 npm test                 # test:unit + test:e2e
 ```
