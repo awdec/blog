@@ -35,10 +35,22 @@ const badge = import.meta.env.DEV
 ---
 
 <!doctype html>
-<html lang="zh-CN" data-channel={channel}>
+<html lang="zh-CN" data-channel={channel} data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem('awdec:theme');
+        } catch {}
+        const theme = saved === 'light' || saved === 'dark'
+          ? saved
+          : window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
     <title>{fullTitle}</title>
     <meta name="description" content={desc} />
     <meta property="og:site_name" content="awdec 技术博客" />
@@ -56,7 +68,8 @@ const badge = import.meta.env.DEV
     <meta name="twitter:description" content={desc} />
     {shareImage && <meta name="twitter:image" content={shareImage} />}
     {shareImage && <meta name="twitter:image:alt" content={shareImageAlt} />}
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#090c10" />
     <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
     {canonical && <link rel="canonical" href={canonical} />}
     <link rel="alternate" type="application/rss+xml" title="awdec 技术博客" href={withBase('/rss.xml')} />
@@ -132,6 +145,67 @@ const badge = import.meta.env.DEV
         };
         const prefersReducedMotion = () =>
           window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        const THEME_KEY = 'awdec:theme';
+        const root = document.documentElement;
+        type Theme = 'light' | 'dark';
+        const readTheme = (): Theme => (root.dataset.theme === 'light' ? 'light' : 'dark');
+        const readSavedTheme = (): Theme | null => {
+          try {
+            const value = localStorage.getItem(THEME_KEY);
+            return value === 'light' || value === 'dark' ? value : null;
+          } catch {
+            return null;
+          }
+        };
+        const systemTheme = (): Theme =>
+          window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        const preferredTheme = (): Theme => readSavedTheme() ?? systemTheme();
+        const syncThemeUi = () => {
+          const theme = readTheme();
+          const toggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+          if (toggle) {
+            const label = `切换到${theme === 'dark' ? '白天' : '夜晚'}模式`;
+            toggle.setAttribute('aria-label', label);
+            toggle.title = label;
+          }
+          const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+          if (meta) {
+            const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
+            if (bg) meta.content = bg;
+          }
+        };
+        const applyTheme = (theme: Theme) => {
+          root.dataset.theme = theme;
+          syncThemeUi();
+        };
+        const toggleTheme = () => {
+          const next: Theme = readTheme() === 'light' ? 'dark' : 'light';
+          try {
+            localStorage.setItem(THEME_KEY, next);
+          } catch {}
+          applyTheme(next);
+        };
+        document.addEventListener('click', (event) => {
+          const target = event.target as Element | null;
+          if (target?.closest('[data-theme-toggle]')) toggleTheme();
+        });
+        const themeMedia = window.matchMedia('(prefers-color-scheme: light)');
+        themeMedia.addEventListener('change', () => {
+          if (!readSavedTheme()) applyTheme(systemTheme());
+        });
+        window.addEventListener('storage', (event) => {
+          if (event.key !== THEME_KEY) return;
+          applyTheme(preferredTheme());
+        });
+        document.addEventListener('astro:before-swap', (event) => {
+          const next = (event as Event & { newDocument?: Document }).newDocument;
+          if (next?.documentElement) next.documentElement.dataset.theme = preferredTheme();
+        });
+        document.addEventListener('astro:after-swap', () => {
+          applyTheme(preferredTheme());
+        });
+        syncThemeUi();
 
         const openLightbox = (source: HTMLImageElement) => {
           const dialog = document.querySelector<HTMLDialogElement>('[data-lightbox]');
@@ -350,6 +424,7 @@ const badge = import.meta.env.DEV
         document.addEventListener('astro:page-load', () => {
           restoreOrClear();
           setupArticle();
+          syncThemeUi();
         });
         document.addEventListener('astro:before-swap', () => {
           cleanupArticle?.();

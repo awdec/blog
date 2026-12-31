@@ -40,10 +40,10 @@ const countByChannel = (id: string) => posts.filter((post) => post.id.startsWith
         >
           {channel.id === 'algorithm' ? (
             <svg viewBox="0 0 120 84" class="entry-glyph" aria-hidden="true">
-              <g stroke="#52E5B0" stroke-opacity=".4" stroke-width="1" fill="none">
+              <g stroke="var(--algo)" stroke-opacity=".4" stroke-width="1" fill="none">
                 <path d="M60 12 L30 34 L60 12 L90 34 M30 34 L18 62 M30 34 L44 62 M90 34 L76 62 M90 34 L102 62 M44 62 L76 62 M60 12 L60 62" />
               </g>
-              <g fill="#52E5B0">
+              <g fill="var(--algo)">
                 <rect x="55.5" y="7.5" width="9" height="9" rx="1.5" />
                 <rect x="25.5" y="29.5" width="9" height="9" rx="1.5" />
                 <rect x="85.5" y="29.5" width="9" height="9" rx="1.5" />
@@ -58,8 +58,8 @@ const countByChannel = (id: string) => posts.filter((post) => post.id.startsWith
             <svg viewBox="0 0 120 84" class="entry-glyph" aria-hidden="true">
               <defs>
                 <linearGradient id="entry-ml-grad" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0" stop-color="#A78BFA" />
-                  <stop offset="1" stop-color="#60A5FA" />
+                  <stop offset="0" stop-color="var(--ml)" />
+                  <stop offset="1" stop-color="var(--ml-2)" />
                 </linearGradient>
               </defs>
               <g stroke="url(#entry-ml-grad)" stroke-opacity=".38" stroke-width=".8" fill="none">

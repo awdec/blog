@@ -47,8 +47,9 @@ const TIMING = {
 };
 const TOTAL_MS = 620;
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
-const ALGO_COLOR = '#52E5B0';
-const ML_COLOR = '#A78BFA';
+const ALGO_COLOR = 'var(--algo)';
+const ML_COLOR = 'var(--ml)';
+const ML_COLOR_2 = 'var(--ml-2)';
 
 const linePath = ([x1, y1]: [number, number], [x2, y2]: [number, number]) => `M ${x1} ${y1} L ${x2} ${y2}`;
 const curvePath = ([x1, y1]: [number, number], [x2, y2]: [number, number]) => {
@@ -159,16 +160,16 @@ export default function ChannelStage({ channel }: Props) {
       >
         <defs>
           <linearGradient id="ml-edge-gradient" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#A78BFA" />
-            <stop offset="100%" stopColor="#60A5FA" />
+            <stop offset="0%" stopColor={ML_COLOR} />
+            <stop offset="100%" stopColor={ML_COLOR_2} />
           </linearGradient>
           <radialGradient id="ml-glow-violet" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#A78BFA" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#A78BFA" stopOpacity="0" />
+            <stop offset="0%" stopColor={ML_COLOR} style={{ stopOpacity: 'var(--stage-glow-a)' }} />
+            <stop offset="100%" stopColor={ML_COLOR} stopOpacity="0" />
           </radialGradient>
           <radialGradient id="ml-glow-blue" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#60A5FA" stopOpacity="0.26" />
-            <stop offset="100%" stopColor="#60A5FA" stopOpacity="0" />
+            <stop offset="0%" stopColor={ML_COLOR_2} style={{ stopOpacity: 'var(--stage-glow-b)' }} />
+            <stop offset="100%" stopColor={ML_COLOR_2} stopOpacity="0" />
           </radialGradient>
         </defs>
 
@@ -178,15 +179,15 @@ export default function ChannelStage({ channel }: Props) {
           transition={{ duration: isML ? 0.18 : 0.3, delay: isML ? 0 : 0.16 }}
         >
           {GRID_VERTICAL.map((x) => (
-            <line key={`v-${x}`} x1={x} x2={x} y1={8} y2={212} stroke="#52E5B0" strokeOpacity={0.1} strokeWidth={1} />
+            <line key={`v-${x}`} x1={x} x2={x} y1={8} y2={212} stroke={ALGO_COLOR} strokeOpacity={0.1} strokeWidth={1} />
           ))}
           {GRID_HORIZONTAL.map((y) => (
-            <line key={`h-${y}`} x1={8} x2={412} y1={y} y2={y} stroke="#52E5B0" strokeOpacity={0.1} strokeWidth={1} />
+            <line key={`h-${y}`} x1={8} x2={412} y1={y} y2={y} stroke={ALGO_COLOR} strokeOpacity={0.1} strokeWidth={1} />
           ))}
-          <text x={16} y={205} fill="#52E5B0" fillOpacity={0.5} fontSize="8" fontFamily="monospace">
+          <text x={16} y={205} fill={ALGO_COLOR} fillOpacity={0.5} fontSize="8" fontFamily="monospace">
             graph(n, m)
           </text>
-          <text x={330} y={19} fill="#52E5B0" fillOpacity={0.5} fontSize="8" fontFamily="monospace">
+          <text x={330} y={19} fill={ALGO_COLOR} fillOpacity={0.5} fontSize="8" fontFamily="monospace">
             O((n+m) log n)
           </text>
         </motion.g>
@@ -198,8 +199,8 @@ export default function ChannelStage({ channel }: Props) {
         >
           <circle cx={105} cy={80} r={84} fill="url(#ml-glow-violet)" />
           <circle cx={312} cy={128} r={84} fill="url(#ml-glow-blue)" />
-          <path d="M 18 172 C 120 120, 250 190, 402 118" fill="none" stroke="#A78BFA" strokeOpacity={0.25} strokeWidth={1} strokeDasharray="3 5" />
-          <path d="M 18 58 C 130 96, 250 24, 402 62" fill="none" stroke="#60A5FA" strokeOpacity={0.22} strokeWidth={1} strokeDasharray="3 5" />
+          <path d="M 18 172 C 120 120, 250 190, 402 118" fill="none" stroke={ML_COLOR} strokeOpacity={0.25} strokeWidth={1} strokeDasharray="3 5" />
+          <path d="M 18 58 C 130 96, 250 24, 402 62" fill="none" stroke={ML_COLOR_2} strokeOpacity={0.22} strokeWidth={1} strokeDasharray="3 5" />
         </motion.g>
 
         <g>
@@ -275,10 +276,12 @@ export default function ChannelStage({ channel }: Props) {
             return (
               <motion.rect
                 key={`node-${index}`}
+                className="stage-node"
                 width={14}
                 height={14}
+                style={{ fill: nodeFill }}
                 initial={false}
-                animate={{ x: x - 7, y: y - 7, rx: isML ? 7 : 2.5, fill: nodeFill }}
+                animate={{ x: x - 7, y: y - 7, rx: isML ? 7 : 2.5 }}
                 transition={{
                   duration: TIMING.move,
                   delay: TIMING.moveDelay + index * 0.005,

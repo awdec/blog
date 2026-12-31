@@ -675,6 +675,111 @@ try {
   await page.goto(`${BASE}/no-such-page/`);
   record('未知路径呈现 404 内容', (await page.locator('h1').innerText()).includes('节点'));
 
+  // 11.5 白天 / 夜晚主题：系统偏好、手动切换、持久化与代码块配色
+  {
+    const lightCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+    const lp = await lightCtx.newPage();
+    const themeErrors = [];
+    lp.on('pageerror', (error) => themeErrors.push(String(error)));
+    await lp.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+    const initial = await lp.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      label: document.querySelector('[data-theme-toggle]')?.getAttribute('aria-label'),
+      bg: getComputedStyle(document.body).backgroundColor,
+      meta: document.querySelector('meta[name="theme-color"]')?.content,
+      saved: localStorage.getItem('awdec:theme'),
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+    }));
+    record(
+      '系统亮色默认使用白天模式',
+      initial.theme === 'light' && initial.bg === 'rgb(244, 247, 250)' && initial.label === '切换到夜晚模式' && initial.meta === '#f4f7fa' && initial.saved === null && initial.overflow === 0,
+      JSON.stringify(initial),
+    );
+    await lp.locator('[data-theme-toggle]').click();
+    const toggled = await lp.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      label: document.querySelector('[data-theme-toggle]')?.getAttribute('aria-label'),
+      bg: getComputedStyle(document.body).backgroundColor,
+      meta: document.querySelector('meta[name="theme-color"]')?.content,
+      saved: localStorage.getItem('awdec:theme'),
+    }));
+    record(
+      '点击切换为夜晚模式并保存选择',
+      toggled.theme === 'dark' && toggled.bg === 'rgb(9, 12, 16)' && toggled.label === '切换到白天模式' && toggled.meta === '#090c10' && toggled.saved === 'dark',
+      JSON.stringify(toggled),
+    );
+    await lp.reload({ waitUntil: 'networkidle' });
+    const reloaded = await lp.evaluate(() => document.documentElement.dataset.theme);
+    await lp.locator('.channel-tab').first().click();
+    await lp.waitForURL('**/blog/algorithm/');
+    await lp.waitForTimeout(400);
+    const navigated = await lp.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      label: document.querySelector('[data-theme-toggle]')?.getAttribute('aria-label'),
+      bg: getComputedStyle(document.body).backgroundColor,
+      meta: document.querySelector('meta[name="theme-color"]')?.content,
+    }));
+    record(
+      '刷新与站内导航后保持夜晚模式',
+      reloaded === 'dark' && navigated.theme === 'dark' && navigated.bg === 'rgb(10, 16, 20)' && navigated.meta === '#0a1014' && navigated.label === '切换到白天模式',
+      JSON.stringify({ reloaded, navigated }),
+    );
+    await lp.locator('[data-theme-toggle]').click();
+    await lp.locator('.channel-tab').nth(1).click();
+    await lp.waitForURL('**/blog/ml/');
+    await lp.waitForTimeout(600);
+    const mlTheme = await lp.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      bg: getComputedStyle(document.body).backgroundColor,
+      meta: document.querySelector('meta[name="theme-color"]')?.content,
+      node: getComputedStyle(document.querySelector('.stage-node')).fill,
+    }));
+    record(
+      '导航到机器学习频道后保持白天并更新频道主题色',
+      mlTheme.theme === 'light' && mlTheme.bg === 'rgb(247, 245, 253)' && mlTheme.meta === '#f7f5fd' && mlTheme.node === 'rgb(106, 70, 212)',
+      JSON.stringify(mlTheme),
+    );
+    await lp.goto(`${BASE}/algorithm/dijkstra-heap/`, { waitUntil: 'networkidle' });
+    const lightCode = await lp.evaluate(() => getComputedStyle(document.querySelector('.expressive-code pre')).backgroundColor);
+    await lp.locator('[data-theme-toggle]').click();
+    const darkCode = await lp.evaluate(() => getComputedStyle(document.querySelector('.expressive-code pre')).backgroundColor);
+    record(
+      '代码块随主题切换高亮配色',
+      lightCode === 'rgb(255, 255, 255)' && darkCode === 'rgb(36, 41, 46)',
+      JSON.stringify({ lightCode, darkCode }),
+    );
+    record('主题切换无未捕获页面错误', themeErrors.length === 0, themeErrors.join(' | '));
+    await lightCtx.close();
+  }
+  {
+    const darkCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+    const dp = await darkCtx.newPage();
+    await dp.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+    const darker = await dp.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      saved: localStorage.getItem('awdec:theme'),
+    }));
+    await dp.emulateMedia({ colorScheme: 'light' });
+    await dp.waitForTimeout(200);
+    const followed = await dp.evaluate(() => document.documentElement.dataset.theme);
+    await dp.locator('[data-theme-toggle]').focus();
+    await dp.keyboard.press('Enter');
+    const keyboard = await dp.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      saved: localStorage.getItem('awdec:theme'),
+      focused: Boolean(document.activeElement?.matches('[data-theme-toggle]')),
+    }));
+    await dp.emulateMedia({ colorScheme: 'light' });
+    await dp.waitForTimeout(150);
+    const locked = await dp.evaluate(() => document.documentElement.dataset.theme);
+    record(
+      '暗色系统默认夜晚，未保存偏好时跟随系统，键盘可切换并固定选择',
+      darker.theme === 'dark' && darker.saved === null && followed === 'light' && keyboard.theme === 'dark' && keyboard.saved === 'dark' && keyboard.focused && locked === 'dark',
+      JSON.stringify({ darker, followed, keyboard, locked }),
+    );
+    await darkCtx.close();
+  }
+
   // M3: 频道筛选、分享、文章导航，以及通过 ClientRouter 多次搜索。
   await page.goto(BASE + '/algorithm/', {waitUntil: 'networkidle'});
   const facet = value => page.locator('.post-filters label').filter({hasText: value}).first();

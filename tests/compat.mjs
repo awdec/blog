@@ -179,6 +179,22 @@ async function checkKeyboard(label, browser) {
   await page.keyboard.press('Enter');
   record(`${label} 键盘展开移动目录`, await page.locator('.toc-mobile').evaluate((el) => el.open));
 
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  const themeBefore = await page.evaluate(() => document.documentElement.dataset.theme);
+  await page.locator('[data-theme-toggle]').focus();
+  await page.keyboard.press('Enter');
+  const themeAfter = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    saved: localStorage.getItem('awdec:theme'),
+    focused: Boolean(document.activeElement?.matches('[data-theme-toggle]')),
+  }));
+  record(
+    `${label} 键盘切换主题并保留焦点`,
+    Boolean(themeBefore) && themeAfter.theme !== themeBefore && themeAfter.saved === themeAfter.theme && themeAfter.focused,
+    JSON.stringify({ themeBefore, ...themeAfter }),
+  );
+
   await context.close();
 }
 
