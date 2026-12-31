@@ -145,11 +145,13 @@ const algorithm = `<!doctype html><html><style>${baseCss}
     <div class="terminal">
       <div class="bar"><i></i><i></i><i></i><span class="mono">dijkstra.cpp</span></div>
       <pre><span class="m">// 松弛与过期堆元素</span>
-<span class="c">for</span> (<span class="c">auto</span> [d, v] : pq) {
-  <span class="c">if</span> (d &gt; dist[v]) <span class="c">continue</span>;
+<span class="c">while</span> (!pq.empty()) {
+  <span class="c">auto</span> [d, v] = pq.top();
+  pq.pop();
+  <span class="c">if</span> (d != dist[v]) <span class="c">continue</span>;
   <span class="c">for</span> (<span class="c">auto</span> [to, w] : g[v])
-    <span class="c">if</span> (dist[v] + w &lt; dist[to]) {
-      dist[to] = dist[v] + w;
+    <span class="c">if</span> (d + w &lt; dist[to]) {
+      dist[to] = d + w;
       pq.push({dist[to], to});
     }
 }</pre>

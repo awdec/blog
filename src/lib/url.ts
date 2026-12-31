@@ -8,6 +8,9 @@ export function withBase(path: string): string {
     return path;
   }
   const normalized = path.startsWith('/') ? path : `/${path}`;
+  if (BASE && (normalized === BASE || normalized.startsWith(`${BASE}/`))) {
+    return normalized;
+  }
   return `${BASE}${normalized}` || '/';
 }
 

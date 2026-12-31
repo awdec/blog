@@ -25,7 +25,7 @@ const defaultImages = {
 };
 const fallbackImage = defaultImages[channel];
 const shareImage = Astro.site ? new URL(image ?? fallbackImage.path, Astro.site).href : undefined;
-const shareImageAlt = imageAlt ?? (image ? fullTitle : fallbackImage.alt);
+const shareImageAlt = image ? imageAlt || fullTitle : fallbackImage.alt;
 const isDefaultImage = !image;
 const badge = import.meta.env.DEV
   ? '开发模式 · 含草稿与原型测试数据'

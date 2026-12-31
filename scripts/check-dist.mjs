@@ -217,6 +217,40 @@ if (!visible.length) {
   }
 }
 
+// 分享预览元信息：所有 HTML 必须有 og:image 与 twitter:image，两者一致且站内图片真实存在于产物
+const SITE_ORIGIN = 'https://awdec.github.io';
+const SHARE_BASE = '/blog';
+const readMeta = (html, pattern) => {
+  const match = pattern.exec(html);
+  return match ? match[1].replaceAll('&amp;', '&') : null;
+};
+for (const [file, content] of distText) {
+  if (!file.endsWith('.html')) continue;
+  const rel = posix(relative(distDir, file));
+  const ogImage = readMeta(content, /<meta\s+property="og:image"\s+content="([^"]*)"/i);
+  const twitterImage = readMeta(content, /<meta\s+name="twitter:image"\s+content="([^"]*)"/i);
+  if (!ogImage) fail(`缺少 og:image: ${rel}`);
+  if (!twitterImage) fail(`缺少 twitter:image: ${rel}`);
+  if (ogImage && twitterImage && ogImage !== twitterImage) {
+    fail(`og:image 与 twitter:image 不一致: ${rel}`);
+  }
+  for (const [label, url] of [['og:image', ogImage], ['twitter:image', twitterImage]]) {
+    if (!url) continue;
+    if (url.startsWith(`${SITE_ORIGIN}${SHARE_BASE}/`)) {
+      const encoded = url.slice(SITE_ORIGIN.length + SHARE_BASE.length + 1).split(/[?#]/)[0];
+      let decoded = encoded;
+      try {
+        decoded = decodeURIComponent(encoded);
+      } catch {}
+      if (!existsSync(join(distDir, decoded))) fail(`${label} 指向的站内图片不存在: ${url} (${rel})`);
+    } else if (url.startsWith(`${SITE_ORIGIN}/`)) {
+      fail(`${label} 缺少基路径 ${SHARE_BASE}/: ${url} (${rel})`);
+    } else if (!/^https?:\/\//.test(url)) {
+      fail(`${label} 不是绝对 URL: ${url} (${rel})`);
+    }
+  }
+}
+
 if (errors.length > 0) {
   console.error(`check-dist: 发现 ${errors.length} 个问题`);
   for (const error of errors) console.error(`- ${error}`);
