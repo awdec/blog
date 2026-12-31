@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -175,12 +176,11 @@ try {
   // 6. 列表 -> 文章：共享标题、代码复制、标题锚点、返回恢复滚动位置
   await page.setViewportSize({ width: 900, height: 420 });
   await page.goto(`${BASE}/algorithm/`, { waitUntil: 'networkidle' });
-  const scrollBefore = await page.evaluate(() => {
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    return window.scrollY;
-  });
-  await page.waitForTimeout(200);
   const card = page.locator('a.alg-card[href="/blog/algorithm/dijkstra-heap/"]');
+  // 先把目标卡片滚入视口再记录位置，避免 Playwright 点击时自动滚动造成测试基准失真
+  await card.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  const scrollBefore = await page.evaluate(() => window.scrollY);
   const titleBefore = await card.locator('h3').innerText();
   await card.click();
   await page.waitForURL(/\/blog\/algorithm\/dijkstra-heap\/$/);
@@ -231,7 +231,7 @@ try {
   const scrollAfter = await page.evaluate(() => window.scrollY);
   record(
     '返回列表恢复滚动位置',
-    Math.abs(scrollAfter - scrollBefore) < 80,
+    scrollBefore > 0 && Math.abs(scrollAfter - scrollBefore) < 80,
     `before=${scrollBefore}, after=${scrollAfter}`,
   );
 
@@ -268,6 +268,65 @@ try {
   record('直达文章点击返回进入所属频道', histPage.url() === `${BASE}/ml/`, histPage.url());
   record('历史流程无未捕获错误', histErrors.length === 0, histErrors.join(' | '));
   await histContext.close();
+
+  // 6d. 使用目录跳转后点击返回列表仍能回到频道，且不新增历史记录
+  const tocContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const tocPage = await tocContext.newPage();
+  const tocErrors = [];
+  tocPage.on('pageerror', (error) => tocErrors.push(String(error)));
+  await tocPage.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await tocPage.locator('a.channel-entry[data-channel="algorithm"]').click();
+  await tocPage.waitForURL(`${BASE}/algorithm/`);
+  await tocPage.waitForTimeout(400);
+  await tocPage.locator('a.alg-card[href="/blog/algorithm/dijkstra-heap/"]').click();
+  await tocPage.waitForURL(/\/blog\/algorithm\/dijkstra-heap\/$/);
+  await tocPage.waitForTimeout(450);
+  const lenTocStart = await tocPage.evaluate(() => history.length);
+  await tocPage.locator('.toc-aside a[data-toc-link="思路与正确性证明"]').click();
+  await tocPage.waitForTimeout(900);
+  await tocPage.locator('.toc-aside a[data-toc-link="复杂度与易错点"]').click();
+  await tocPage.waitForTimeout(900);
+  const lenAfterToc = await tocPage.evaluate(() => history.length);
+  record(
+    '目录跳转同步 URL 哈希且不新增历史记录',
+    decodeURIComponent(tocPage.url()).endsWith('#复杂度与易错点') && lenAfterToc === lenTocStart,
+    `len=${lenTocStart}->${lenAfterToc}, url=${decodeURIComponent(tocPage.url())}`,
+  );
+  await tocPage.locator('a[data-back-link]').click();
+  await tocPage.waitForURL(`${BASE}/algorithm/`, { timeout: 5000 });
+  await tocPage.waitForTimeout(500);
+  const lenAfterBack = await tocPage.evaluate(() => history.length);
+  record('使用目录后点击返回回到频道列表', tocPage.url() === `${BASE}/algorithm/`, tocPage.url());
+  record('使用目录后返回仍不新增历史记录', lenAfterBack === lenTocStart, `${lenTocStart} -> ${lenAfterBack}`);
+  await tocPage.goBack();
+  await tocPage.waitForTimeout(600);
+  record('使用目录后返回再后退回门户', tocPage.url() === `${BASE}/`, tocPage.url());
+  record('目录与返回流程无未捕获错误', tocErrors.length === 0, tocErrors.join(' | '));
+  await tocContext.close();
+
+  // 6e. 从文章直接访问另一频道文章后，返回链接进入当前文章所属频道
+  const directContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const directPage = await directContext.newPage();
+  const directErrors = [];
+  directPage.on('pageerror', (error) => directErrors.push(String(error)));
+  await directPage.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await directPage.locator('a.channel-entry[data-channel="algorithm"]').click();
+  await directPage.waitForURL(`${BASE}/algorithm/`);
+  await directPage.waitForTimeout(400);
+  await directPage.locator('a.alg-card[href="/blog/algorithm/dijkstra-heap/"]').click();
+  await directPage.waitForURL(/\/blog\/algorithm\/dijkstra-heap\/$/);
+  await directPage.waitForTimeout(450);
+  await directPage.goto(`${BASE}/ml/attention-scaling/`, { waitUntil: 'networkidle' });
+  await directPage.waitForTimeout(300);
+  await directPage.locator('a[data-back-link]').click();
+  await directPage.waitForURL(`${BASE}/ml/`, { timeout: 5000 });
+  record(
+    '从算法文章直达机器学习文章后返回进入所属频道',
+    directPage.url() === `${BASE}/ml/`,
+    directPage.url(),
+  );
+  record('直达另一频道文章流程无未捕获错误', directErrors.length === 0, directErrors.join(' | '));
+  await directContext.close();
 
   // 7. 直达机器学习文章（MDX）：目录、进度、锚点、图片放大、按需岛屿
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -570,7 +629,8 @@ try {
   await context.close();
 
   // 12. 开发服务器：草稿可见、保存 Markdown 后自动刷新
-  const probeDir = join(root, 'src', 'content', 'posts', 'algorithm', 'hmr-probe');
+  const probeSlug = `hmr-probe-${randomBytes(8).toString('hex')}`;
+  const probeDir = join(root, 'src', 'content', 'posts', 'algorithm', probeSlug);
   const probeFile = join(probeDir, 'index.md');
   const probePost = (title) =>
     `---\ntitle: "${title}"\ndescription: "验证保存后自动刷新。"\npublished: "2026-12-31"\ntags: ["测试"]\ndraft: true\nkind: "算法专题"\n---\n\n## 测试\n\n正文内容。\n`;
@@ -581,10 +641,11 @@ try {
     const devPort = Number(process.env.E2E_DEV_PORT || 4330);
     devServer = startServer(['dev', '--port', String(devPort), '--ignore-lock']);
     const devBase = `http://localhost:${devPort}/blog`;
-    await waitForServer(`${devBase}/algorithm/hmr-probe/`, 120);
+    const probeUrl = `${devBase}/algorithm/${probeSlug}/`;
+    await waitForServer(probeUrl, 120);
     const devContext = await browser.newContext({ viewport: { width: 1024, height: 800 } });
     const devPage = await devContext.newPage();
-    await devPage.goto(`${devBase}/algorithm/hmr-probe/`, { waitUntil: 'networkidle' });
+    await devPage.goto(probeUrl, { waitUntil: 'networkidle' });
     const firstTitle = await devPage.locator('h1.article-title').innerText();
     record('dev 服务器展示带草稿的探针文章', firstTitle.includes('保存刷新探针 A'), firstTitle);
     record(

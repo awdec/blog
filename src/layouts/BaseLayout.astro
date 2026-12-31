@@ -68,6 +68,17 @@ const badge = import.meta.env.DEV
             else sessionStorage.setItem(key, value);
           } catch {}
         };
+        const readFromList = (): { from: string; to: string } | null => {
+          const raw = readStore('awdec:from-list');
+          if (!raw) return null;
+          try {
+            const parsed = JSON.parse(raw) as { from?: unknown; to?: unknown };
+            if (typeof parsed.from === 'string' && typeof parsed.to === 'string') {
+              return { from: parsed.from, to: parsed.to };
+            }
+          } catch {}
+          return null;
+        };
         const prefersReducedMotion = () =>
           window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -123,7 +134,10 @@ const badge = import.meta.env.DEV
                   behavior: prefersReducedMotion() ? 'auto' : 'smooth',
                   block: 'start',
                 });
-                if (location.hash !== `#${id}`) history.pushState(null, '', `#${id}`);
+                // 只用 replaceState 同步哈希：pushState 会插入目录历史记录，导致「返回频道」一次后退仍停在文章页
+                if (location.hash !== `#${id}`) {
+                  history.replaceState(history.state, '', `#${id}`);
+                }
                 if (!anchorTarget.hasAttribute('tabindex')) anchorTarget.setAttribute('tabindex', '-1');
                 anchorTarget.focus({ preventScroll: true });
                 return;
@@ -131,17 +145,23 @@ const badge = import.meta.env.DEV
             }
 
             const backLink = target.closest<HTMLAnchorElement>('a[data-back-link]');
-            if (backLink && readStore('awdec:from-list') === '1') {
-              event.preventDefault();
-              event.stopPropagation();
-              writeStore('awdec:restoring', '1');
-              history.back();
-              return;
+            if (backLink) {
+              const fromList = readFromList();
+              const backPath = new URL(backLink.href, location.href).pathname;
+              // 仅当当前文章确实从该频道列表点入时才回退历史；直达或其他入口按普通链接前往频道
+              if (fromList && fromList.to === location.pathname && fromList.from === backPath) {
+                event.preventDefault();
+                event.stopPropagation();
+                writeStore('awdec:restoring', '1');
+                history.back();
+                return;
+              }
             }
 
             const postLink = target.closest<HTMLAnchorElement>('a[data-post-link]');
             if (postLink) {
-              writeStore('awdec:from-list', '1');
+              const targetPath = new URL(postLink.href, location.href).pathname;
+              writeStore('awdec:from-list', JSON.stringify({ from: location.pathname, to: targetPath }));
               writeStore('awdec:restoring', null);
               writeStore(
                 'awdec:list-scroll',
@@ -153,10 +173,18 @@ const badge = import.meta.env.DEV
         );
 
         const restoreOrClear = () => {
-          if (document.querySelector('[data-back-link]')) return;
-          const fromList = readStore('awdec:from-list') === '1';
+          const fromList = readFromList();
           const restoring = readStore('awdec:restoring') === '1';
           const raw = readStore('awdec:list-scroll');
+          if (document.querySelector('[data-back-link]')) {
+            // 不是从列表进入当前文章时清理陈旧标记，避免返回链接误用 history.back()
+            if (!fromList || fromList.to !== location.pathname) {
+              writeStore('awdec:from-list', null);
+              writeStore('awdec:list-scroll', null);
+            }
+            if (restoring) writeStore('awdec:restoring', null);
+            return;
+          }
           writeStore('awdec:from-list', null);
           writeStore('awdec:restoring', null);
           writeStore('awdec:list-scroll', null);
