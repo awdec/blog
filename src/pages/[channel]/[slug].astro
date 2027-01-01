@@ -25,11 +25,25 @@ if (!parsed) {
   throw new Error(`Invalid post id: ${entry.id}`);
 }
 const channel = CHANNELS[parsed.channel];
-const siblings = postsByChannel(await getPosts(), channel.id);
+const allPosts = await getPosts();
+const siblings = postsByChannel(allPosts, channel.id);
 const position = siblings.findIndex(post => post.id === entry.id);
 const newer = siblings[position - 1];
 const older = siblings[position + 1];
 const d = entry.data;
+const seriesName = d.series?.trim() ? d.series : null;
+const seriesPosts = seriesName
+  ? siblings
+      .filter((post) => post.data.series === seriesName)
+      .sort((a, b) => {
+        const ao = a.data.seriesOrder ?? Number.MAX_SAFE_INTEGER;
+        const bo = b.data.seriesOrder ?? Number.MAX_SAFE_INTEGER;
+        if (ao !== bo) return ao - bo;
+        const byDate = a.data.published.localeCompare(b.data.published);
+        return byDate !== 0 ? byDate : a.id.localeCompare(b.id);
+      })
+  : [];
+const seriesPosition = seriesPosts.findIndex((post) => post.id === entry.id) + 1;
 const { Content, headings } = await render(entry);
 const toc = buildToc(headings);
 const showToc = toc.length >= 2;
@@ -135,6 +149,15 @@ const updated = d.updated && d.updated > d.published ? d.updated : null;
           <ul class="mt-4 flex flex-wrap gap-2" aria-label="标签">
             {d.tags.map((tag) => <li class="article-tag">{tag}</li>)}
           </ul>
+
+          <div class="article-tools" data-pagefind-ignore>
+            <div class="font-size-control" role="group" aria-label="正文字号" data-font-size-control hidden>
+              <span class="font-size-label">字号</span>
+              <button type="button" class="font-size-btn" data-font-size="sm" aria-pressed="false">小</button>
+              <button type="button" class="font-size-btn" data-font-size="md" aria-pressed="true">中</button>
+              <button type="button" class="font-size-btn" data-font-size="lg" aria-pressed="false">大</button>
+            </div>
+          </div>
         </header>
 
         {
@@ -155,6 +178,38 @@ const updated = d.updated && d.updated > d.published ? d.updated : null;
         }
 
         <div class="article-divider" aria-hidden="true"></div>
+
+        {seriesName && seriesPosts.length > 0 && (
+          <nav class="series-nav" aria-label={`系列：${seriesName}`} data-pagefind-ignore data-series-nav>
+            <div class="series-head">
+              <span class="series-kicker">系列</span>
+              <strong class="series-title">{seriesName}</strong>
+              <span class="series-progress">第 {seriesPosition} 篇 / 共 {seriesPosts.length} 篇</span>
+            </div>
+            <ol class="series-list">
+              {seriesPosts.map((post, index) => {
+                const isCurrent = post.id === entry.id;
+                const orderLabel = post.data.seriesOrder ?? index + 1;
+                return (
+                  <li>
+                    {isCurrent ? (
+                      <span class="series-link is-current" aria-current="page">
+                        <span class="series-order">{String(orderLabel).padStart(2, '0')}</span>
+                        <span class="series-link-title">{post.data.title}</span>
+                        <span class="series-current-tag">当前</span>
+                      </span>
+                    ) : (
+                      <a class="series-link" href={postHref(post.id)}>
+                        <span class="series-order">{String(orderLabel).padStart(2, '0')}</span>
+                        <span class="series-link-title">{post.data.title}</span>
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        )}
 
         <div class="prose">
           <Content />
@@ -177,4 +232,18 @@ const updated = d.updated && d.updated > d.published ? d.updated : null;
       }
     </div>
   </div>
+  <button
+    type="button"
+    class="back-to-top"
+    data-back-to-top
+    data-pagefind-ignore
+    aria-label="返回顶部"
+    title="返回顶部"
+    hidden
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 19V5" />
+      <path d="m5 12 7-7 7 7" />
+    </svg>
+  </button>
 </BaseLayout>

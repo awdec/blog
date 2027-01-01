@@ -40,6 +40,39 @@ draft: true
 - 站内封面放在 `public/` 下。例如 `public/images/example.png` 对应 `cover: "/images/example.png"`，已有 `/blog/` 前缀的站内路径也可使用。封面支持 HTTP(S) 地址。分享图优先用 PNG、JPEG 或 WebP。
 - 需要交互演示时使用 `index.mdx`，在 frontmatter 后导入组件并使用 `client:visible`。参考 [扩散模型示例](../src/content/posts/ml/diffusion-forward/index.mdx)。
 
+## 提示框与折叠块
+
+提示框使用普通的 Markdown 引用语法，`.md` 与 `.mdx` 都支持。类型关键字不区分大小写，可在关键字后同一行写自定义标题；不写标题时使用默认中文标题。
+
+```markdown
+> [!NOTE]
+> 注意内容……
+
+> [!TIP] 小技巧
+> 支持多行内容、列表、公式与行内代码。
+```
+
+支持的类型：`NOTE`（注意）、`TIP`（提示）、`IMPORTANT`（重要）、`WARNING`（警告）、`CAUTION`（危险/谨慎）。也兼容中文关键字 `注意`、`提示`、`重要`、`警告`、`危险`。
+
+折叠块使用原生 `<details>` / `<summary>`，无需 JavaScript，同样适用于 `.md` 与 `.mdx`。HTML 标签之间请保留空行，以便内部 Markdown 正常渲染：
+
+```markdown
+<details>
+<summary>点击展开证明</summary>
+
+这里可以继续写 Markdown，包括公式 $x_t$、列表和代码块。
+
+</details>
+```
+
+## 系列文章
+
+在 frontmatter 中填写 `series` 和 `seriesOrder` 后，文章页会自动生成系列导航卡，按篇序列出同一频道中同一系列的文章，并标出当前篇序。同一系列请使用完全一致的系列名。
+
+## 阅读辅助
+
+文章页会自动提供字号调节（小 / 中 / 大，选择保存在浏览器本地）与返回顶部按钮，无需在正文中额外书写。
+
 ## 发布与可见性
 
 | 构建方式 | 已到期的公开文章 | 普通草稿 | 未来文章 | 原型文章 |

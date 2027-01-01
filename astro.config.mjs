@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { rehypeContent } from './src/lib/rehype-content.mjs';
+import { rehypeCallout } from './src/lib/rehype-callout.mjs';
 
 const prototypeDemo = process.env.PROTOTYPE_DEMO === '1';
 
@@ -37,7 +38,7 @@ export default defineConfig({
   markdown: {
     processor: unified({
       remarkPlugins: [remarkMath],
-      rehypePlugins: [rehypeKatex, rehypeContent],
+      rehypePlugins: [rehypeKatex, rehypeCallout, rehypeContent],
     }),
   },
 });

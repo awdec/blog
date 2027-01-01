@@ -1,57 +1,78 @@
 ---
-title: "测试文章：数值梯度检查"
-description: "用于检查线上公式、代码块、标签筛选与搜索的测试文章。"
+title: "机器学习-导论"
+description: "了解机器学习"
 published: "2026-12-31"
-tags: ["数值计算", "基础"]
+tags: ["基础"]
 draft: false
-kind: "理论推导"
-direction: "基础工具"
-paperYear: 2026
+kind: "杂谈"
+seriesOrder: 1
 ---
+## 机器学习
 
-## 问题与符号约定
+重复学习数据特征，掌握一般规律。
 
-给定标量函数 $f(\theta)$，解析梯度 $\nabla f(\theta)$ 通常由反向传播计算。为了确认实现没有写错，可以用有限差分计算数值梯度并逐一比较：
+## 深度学习
 
-$$
-g_i^{\text{num}} = \frac{f(\theta + \varepsilon e_i) - f(\theta - \varepsilon e_i)}{2\varepsilon}
-$$
+传统机器学习依赖人工构造特征，擅长处理结构化数据。
 
-其中 $\varepsilon$ 是一个很小的正数，$e_i$ 是第 $i$ 个标准基向量。
+深度学习使用多层神经网络架构，能够自动提取更深层次的抽象特征，擅长处理非结构化数据。
 
-## 公式推导
+## 模型
 
-对 $f(\theta + \varepsilon e_i)$ 与 $f(\theta - \varepsilon e_i)$ 分别在 $\theta$ 处做二阶泰勒展开并相减，偶次项相互抵消：
+学习大量数据后，自主总结出的一套规则集合。
 
-$$
-f(\theta + \varepsilon e_i) - f(\theta - \varepsilon e_i)
-= 2\varepsilon \frac{\partial f}{\partial \theta_i} + O(\varepsilon^3)
-$$
+## 算法
 
-两边除以 $2\varepsilon$，得到中心差商的截断误差为 $O(\varepsilon^2)$。当 $\varepsilon$ 过小时，浮点舍入误差会占主导，因此通常取 $10^{-6}$ 到 $10^{-4}$ 之间。
+机器学习的方法。
 
-## Python 实现
+## 基础概念
 
-```python
-import numpy as np
+- 数据集：用于训练的数据。
+- 数据点：也称样本，单条数据。
+- 特征：数据的维度，简单说就是列。
+- 标签：模型需要预测的结果。
 
-def numerical_gradient(f, theta, eps=1e-6):
-    grad = np.zeros_like(theta)
-    for i in range(theta.size):
-        step = np.zeros_like(theta)
-        step.flat[i] = eps
-        grad.flat[i] = (f(theta + step) - f(theta - step)) / (2 * eps)
-    return grad
+## 监督学习
 
-theta = np.array([1.0, -2.0, 0.5])
-f = lambda x: np.sum(x ** 3 + 2 * x)
-analytic = 3 * theta ** 2 + 2
-numeric = numerical_gradient(f, theta)
-print(np.max(np.abs(analytic - numeric)))
-```
+每个数据点都包含标签，机器学习特征和标签之间的关系。
 
-## 结论与参考资料
+### 回归模型
 
-数值梯度适合作为反向传播实现后的快速自检：如果相对误差在 $10^{-6}$ 量级以内，通常可以认为解析梯度实现正确。
+标签是连续的数值，如：房价、分数。
 
-- 这是一篇测试文章，用于确认线上公式、代码块与频道筛选效果，之后可随时删除或替换为正式内容。
+### 分类模型
+
+标签是离散的数据，如：图像识别，垃圾邮件检测。
+
+## 无监督学习
+
+数据点不包含标签，机器自主寻找隐藏的结构规律。
+
+### 聚类
+
+把特征类似的数据点合并成一个簇。
+
+*代表算法：K-means*
+
+### 降维
+
+在不丢失关键信息的前提下，极大地简化数据集。
+
+*代表算法：主成分分析（PCA）*
+
+### 生成算法
+
+生成不存在的全新数据点。
+
+*代表算法：生成对抗网络（GAN）*
+
+## 强化学习
+
+在动态的环境下不断试错，设置奖励与惩罚，学习做出更优决策。
+
+
+
+
+
+
+

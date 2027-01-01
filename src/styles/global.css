@@ -45,6 +45,11 @@
     --algo: #52e5b0;
     --ml: #a78bfa;
     --ml-2: #60a5fa;
+    --callout-note: #60a5fa;
+    --callout-tip: #34d399;
+    --callout-important: #c084fc;
+    --callout-warning: #fbbf24;
+    --callout-caution: #f87171;
     color-scheme: dark;
   }
 
@@ -100,6 +105,11 @@
     --algo: #0a7356;
     --ml: #6a46d4;
     --ml-2: #1d4ed8;
+    --callout-note: #1d4ed8;
+    --callout-tip: #0f766e;
+    --callout-important: #7c3aed;
+    --callout-warning: #b45309;
+    --callout-caution: #b91c1c;
     color-scheme: light;
   }
 
@@ -687,12 +697,155 @@
     opacity: 0.5;
   }
 
+  .series-nav {
+    margin-bottom: 1.75rem;
+    padding: 1rem 1.05rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: color-mix(in oklab, var(--surface) 62%, transparent);
+  }
+  [data-channel="ml"] .series-nav {
+    border-radius: 16px;
+  }
+  .series-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem 0.65rem;
+    margin-bottom: 0.7rem;
+  }
+  .series-kicker {
+    font-family: var(--app-font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .series-title {
+    font-size: 0.95rem;
+    font-weight: 650;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .series-progress {
+    margin-left: auto;
+    font-family: var(--app-font-mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+  .series-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .series-link {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.38rem 0.55rem;
+    border-radius: 7px;
+    color: var(--muted);
+    font-size: 0.86rem;
+    line-height: 1.55;
+    text-decoration: none;
+    transition: color 160ms ease, background-color 160ms ease;
+  }
+  .series-link:hover {
+    color: var(--ink);
+    background: color-mix(in oklab, var(--accent) 8%, transparent);
+  }
+  .series-link.is-current {
+    color: var(--ink);
+    background: color-mix(in oklab, var(--accent) 12%, transparent);
+    font-weight: 600;
+  }
+  .series-order {
+    flex: none;
+    font-family: var(--app-font-mono);
+    font-size: 0.7rem;
+    color: var(--accent);
+  }
+  .series-link-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .series-current-tag {
+    margin-left: auto;
+    flex: none;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid color-mix(in oklab, var(--accent) 40%, transparent);
+    border-radius: 999px;
+    color: var(--accent);
+    font-size: 0.64rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+  }
+
+  .article-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .font-size-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.2rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--surface) 55%, transparent);
+  }
+  .font-size-control[hidden] {
+    display: none;
+  }
+  .font-size-label {
+    padding: 0 0.35rem 0 0.5rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .font-size-btn {
+    min-width: 1.7rem;
+    height: 1.7rem;
+    padding: 0 0.45rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.74rem;
+    cursor: pointer;
+    transition: color 160ms ease, background-color 160ms ease;
+  }
+  .font-size-btn:hover {
+    color: var(--ink);
+  }
+  .font-size-btn[aria-pressed="true"] {
+    background: color-mix(in oklab, var(--accent) 16%, transparent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .font-size-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
   .prose {
     max-width: 760px;
     font-size: 1.0625rem;
     line-height: 1.85;
     color: var(--ink);
     overflow-wrap: break-word;
+  }
+  html[data-reading-size="sm"] .prose {
+    font-size: 0.95rem;
+  }
+  html[data-reading-size="lg"] .prose {
+    font-size: 1.22rem;
   }
   .prose > * + * {
     margin-top: 1.1em;
@@ -753,6 +906,119 @@
     padding-left: 1rem;
     border-left: 2px solid var(--accent);
     color: var(--muted);
+  }
+  .prose .callout {
+    --callout-color: var(--callout-note);
+    margin: 1.5em 0;
+    padding: 0.9rem 1rem 0.95rem;
+    border: 1px solid color-mix(in oklab, var(--callout-color) 34%, var(--line));
+    border-left: 3px solid var(--callout-color);
+    border-radius: 10px;
+    background: color-mix(in oklab, var(--callout-color) 8%, var(--surface-2));
+  }
+  .prose .callout[data-callout="note"] {
+    --callout-color: var(--callout-note);
+  }
+  .prose .callout[data-callout="tip"] {
+    --callout-color: var(--callout-tip);
+  }
+  .prose .callout[data-callout="important"] {
+    --callout-color: var(--callout-important);
+  }
+  .prose .callout[data-callout="warning"] {
+    --callout-color: var(--callout-warning);
+  }
+  .prose .callout[data-callout="caution"] {
+    --callout-color: var(--callout-caution);
+  }
+  .prose .callout-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--callout-color);
+    font-size: 0.88rem;
+    font-weight: 650;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+  }
+  .prose .callout-title::before {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--callout-color);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--callout-color) 18%, transparent);
+  }
+  .prose .callout-body {
+    margin-top: 0.5rem;
+    font-size: 0.96em;
+  }
+  .prose .callout-body > :first-child {
+    margin-top: 0;
+  }
+  .prose .callout-body > :last-child {
+    margin-bottom: 0;
+  }
+  .prose .callout-body > * + * {
+    margin-top: 0.65em;
+  }
+  .prose details {
+    margin: 1.5em 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: color-mix(in oklab, var(--surface) 58%, transparent);
+  }
+  .prose details > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.7rem 0.95rem;
+    color: var(--ink);
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.5;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+  }
+  .prose details > summary::-webkit-details-marker {
+    display: none;
+  }
+  .prose details > summary::after {
+    content: "+";
+    flex: none;
+    font-family: var(--app-font-mono);
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--accent);
+  }
+  .prose details[open] > summary {
+    margin-bottom: 0.85rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .prose details[open] > summary::after {
+    content: "−";
+  }
+  .prose details > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    border-radius: 9px;
+  }
+  .prose details[open] {
+    padding-bottom: 0.95rem;
+  }
+  .prose details > :not(summary) {
+    margin-right: 0.95rem;
+    margin-left: 0.95rem;
+  }
+  .prose details > :not(summary) + :not(summary) {
+    margin-top: 0.75em;
+  }
+  .prose details .article-figure {
+    margin-top: 1em;
+    margin-bottom: 1em;
   }
   .prose code:not(pre code) {
     padding: 0.14em 0.4em;
@@ -999,6 +1265,43 @@
     background: linear-gradient(90deg, var(--accent), var(--accent-2));
     transform: scaleX(0);
     transform-origin: 0 50%;
+  }
+
+  .back-to-top {
+    position: fixed;
+    right: clamp(1rem, 3vw, 2rem);
+    bottom: clamp(1rem, 3vh, 1.75rem);
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--surface) 86%, transparent);
+    color: var(--muted);
+    box-shadow: 0 8px 24px -12px color-mix(in oklab, var(--bg) 80%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    cursor: pointer;
+    transition: color 160ms ease, border-color 160ms ease;
+  }
+  .back-to-top[hidden] {
+    display: none;
+  }
+  .back-to-top:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .back-to-top:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .back-to-top svg {
+    width: 1.1rem;
+    height: 1.1rem;
   }
 
   .article-layout {

@@ -49,6 +49,15 @@ const badge = import.meta.env.DEV
           ? saved
           : window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         document.documentElement.dataset.theme = theme;
+        let savedSize = 'md';
+        try {
+          savedSize = localStorage.getItem('awdec:reading-size') || 'md';
+        } catch {}
+        if (savedSize === 'sm' || savedSize === 'lg') {
+          document.documentElement.dataset.readingSize = savedSize;
+        } else {
+          delete document.documentElement.dataset.readingSize;
+        }
       })();
     </script>
     <title>{fullTitle}</title>
@@ -186,26 +195,68 @@ const badge = import.meta.env.DEV
           } catch {}
           applyTheme(next);
         };
+        const SIZE_KEY = 'awdec:reading-size';
+        type ReadingSize = 'sm' | 'md' | 'lg';
+        const readSavedSize = (): ReadingSize => {
+          try {
+            const value = localStorage.getItem(SIZE_KEY);
+            return value === 'sm' || value === 'lg' ? value : 'md';
+          } catch {
+            return 'md';
+          }
+        };
+        const applyReadingSize = (size: ReadingSize) => {
+          if (size === 'md') delete root.dataset.readingSize;
+          else root.dataset.readingSize = size;
+          for (const button of document.querySelectorAll<HTMLButtonElement>('[data-font-size]')) {
+            button.setAttribute('aria-pressed', String(button.dataset.fontSize === size));
+          }
+          for (const control of document.querySelectorAll<HTMLElement>('[data-font-size-control]')) {
+            control.hidden = false;
+          }
+        };
+        const setReadingSize = (size: ReadingSize) => {
+          applyReadingSize(size);
+          try {
+            localStorage.setItem(SIZE_KEY, size);
+          } catch {}
+        };
         document.addEventListener('click', (event) => {
           const target = event.target as Element | null;
-          if (target?.closest('[data-theme-toggle]')) toggleTheme();
+          if (!target) return;
+          if (target.closest('[data-theme-toggle]')) {
+            toggleTheme();
+            return;
+          }
+          const sizeButton = target.closest<HTMLButtonElement>('[data-font-size]');
+          if (sizeButton) {
+            const size = sizeButton.dataset.fontSize;
+            if (size === 'sm' || size === 'md' || size === 'lg') setReadingSize(size);
+          }
         });
         const themeMedia = window.matchMedia('(prefers-color-scheme: light)');
         themeMedia.addEventListener('change', () => {
           if (!readSavedTheme()) applyTheme(systemTheme());
         });
         window.addEventListener('storage', (event) => {
-          if (event.key !== THEME_KEY) return;
-          applyTheme(preferredTheme());
+          if (event.key === THEME_KEY) applyTheme(preferredTheme());
+          else if (event.key === SIZE_KEY) applyReadingSize(readSavedSize());
         });
         document.addEventListener('astro:before-swap', (event) => {
           const next = (event as Event & { newDocument?: Document }).newDocument;
-          if (next?.documentElement) next.documentElement.dataset.theme = preferredTheme();
+          if (next?.documentElement) {
+            next.documentElement.dataset.theme = preferredTheme();
+            const size = readSavedSize();
+            if (size === 'md') delete next.documentElement.dataset.readingSize;
+            else next.documentElement.dataset.readingSize = size;
+          }
         });
         document.addEventListener('astro:after-swap', () => {
           applyTheme(preferredTheme());
+          applyReadingSize(readSavedSize());
         });
         syncThemeUi();
+        applyReadingSize(readSavedSize());
 
         const openLightbox = (source: HTMLImageElement) => {
           const dialog = document.querySelector<HTMLDialogElement>('[data-lightbox]');
@@ -229,6 +280,12 @@ const badge = import.meta.env.DEV
             if (event.defaultPrevented) return;
             const target = event.target as Element | null;
             if (!target) return;
+
+            if (target.closest('[data-back-to-top]')) {
+              event.preventDefault();
+              window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+              return;
+            }
 
             if (target.closest('[data-lightbox-close]')) {
               target.closest('dialog')?.close();
@@ -353,6 +410,7 @@ const badge = import.meta.env.DEV
           const article = document.querySelector<HTMLElement>('[data-article]');
           const bar = document.querySelector<HTMLElement>('[data-read-progress]');
           if (!article || !bar) return;
+          const backToTop = document.querySelector<HTMLButtonElement>('[data-back-to-top]');
 
           const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
           const seen = new Set<string>();
@@ -379,6 +437,7 @@ const badge = import.meta.env.DEV
           }
 
           const update = () => {
+            if (backToTop) backToTop.hidden = window.scrollY < 480;
             const rect = article.getBoundingClientRect();
             const top = rect.top + window.scrollY;
             const span = Math.max(1, article.offsetHeight - window.innerHeight + 160);
@@ -427,6 +486,7 @@ const badge = import.meta.env.DEV
           restoreOrClear();
           setupArticle();
           syncThemeUi();
+          applyReadingSize(readSavedSize());
         });
         document.addEventListener('astro:before-swap', () => {
           cleanupArticle?.();

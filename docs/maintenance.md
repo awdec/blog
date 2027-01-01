@@ -66,6 +66,8 @@ npm test                 # test:unit + test:e2e
 - 标题锚点：h2–h4 自动生成稳定 ID 与 `#` 锚点链接（`src/lib/rehype-content.mjs`）。
 - 公式、代码、表格：KaTeX 构建时渲染；Expressive Code 提供高亮与复制按钮；长公式、宽表格与长代码各自横向滚动，整页不横向溢出。
 - 图片：独立图片转为 `<figure>` + 图注，JS 可用时通过 `<dialog>` 放大预览（Esc / 遮罩 / 按钮关闭）；关闭 JavaScript 后仍能阅读正文、公式、代码与配图，且不会出现失效按钮。
+- 内容组件：`src/lib/rehype-callout.mjs` 把 `> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION]` 引用转换为明暗主题适配的 Callout 提示框（`.md` 与 `.mdx` 通用）；原生 `<details>` 折叠块有统一样式；系列文章按 `series`/`seriesOrder` 自动生成同频道导航卡。
+- 阅读辅助：文章页提供字号调节（小/中/大，保存在 `localStorage` 的 `awdec:reading-size`，刷新与站内导航后保持）和滚动到一定距离后出现的返回顶部按钮；无 JavaScript 时字号控件与返回顶部按钮保持隐藏。
 
 ## 主题（白天 / 夜晚）
 
@@ -86,6 +88,7 @@ src/
   lib/posts.ts                 文章取数、排序、阅读时长
   lib/toc.ts                   目录树生成
   lib/rehype-content.mjs       标题 ID/锚点与图片 figure 化
+  lib/rehype-callout.mjs       Markdown 引用提示框转换（Callout）
   lib/url.ts                   带 /blog/ 基路径的链接拼接
   lib/xml.ts                   RSS 与站点地图的 XML 转义与响应
   layouts/BaseLayout.astro     公共骨架、分享预览元信息、ClientRouter、返回历史/阅读进度/目录/放大预览脚本
